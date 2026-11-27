@@ -1,0 +1,130 @@
+<%- include('partials/header') %>
+
+<main class="nflx-main">
+  <!-- SUB-HEADER (Netflix Browse Genre / Brand Bar with Purple Vertical Accent) -->
+  <section class="nflx-sub-header">
+    <div class="nflx-sub-title-wrap">
+      <span class="purple-bar" aria-hidden="true"></span>
+      <h1 class="nflx-sub-title">Only on AriseFlix</h1>
+    </div>
+    <div class="nflx-genre-pills">
+      <a href="/movies" class="nflx-pill active">All</a>
+      <% each(categories, cat) { %>
+      <a href="/movies?category=<%= cat.name %>" class="nflx-pill"><%= cat.name %></a>
+      <% } %>
+    </div>
+  </section>
+
+  <!-- FEATURED BILLBOARD (Netflix 2.18:1 Inset Hero Card) -->
+  <section class="nflx-billboard-wrap">
+    <% if (hasFeatured) { %>
+    <div class="nflx-billboard">
+      <div class="nflx-billboard-bg" style="background-image:url('<%= featured.poster %>')"></div>
+      <div class="nflx-billboard-scrim"></div>
+      <div class="nflx-billboard-content">
+        <div class="nflx-n-series">
+          <span class="n-badge">A</span>
+          <span>ARISEFLIX FILM</span>
+        </div>
+        <h2 class="nflx-billboard-title"><%= featured.title %></h2>
+        <div class="nflx-billboard-meta">
+          <span class="meta-match">Stream Ready</span>
+          <span>•</span>
+          <span><%= featured.category %></span>
+          <span>•</span>
+          <span><%= featured.release_year %></span>
+          <span class="maturity-pill">HD</span>
+        </div>
+        <p class="nflx-billboard-desc"><%= featured.description %></p>
+        <div class="nflx-billboard-actions">
+          <a href="/watch/<%= featured.id %>" class="nflx-btn-play">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            <span>Play</span>
+          </a>
+          <a href="/movies/<%= featured.id %>" class="nflx-btn-info">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <span>More Info</span>
+          </a>
+        </div>
+      </div>
+      <span class="nflx-recent-corner">Recently Added</span>
+    </div>
+    <% } else { %>
+    <div class="nflx-billboard">
+      <div class="nflx-billboard-bg" style="background-image:url('/images/arise-banner.jpg')"></div>
+      <div class="nflx-billboard-scrim"></div>
+      <div class="nflx-billboard-content">
+        <div class="nflx-n-series">
+          <span class="n-badge">A</span>
+          <span>ARISEFLIX CLOUD</span>
+        </div>
+        <h2 class="nflx-billboard-title">Unlimited Private Streaming</h2>
+        <p class="nflx-billboard-desc">
+          Connect your public Telegram channel in the Admin Dashboard to populate your AriseFlix catalog and stream &gt;2 GB films instantly.
+        </p>
+        <div class="nflx-billboard-actions">
+          <a href="/admin" class="nflx-btn-play">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            <span>Open Admin</span>
+          </a>
+          <a href="/movies" class="nflx-btn-info">
+            <span>Browse Catalog</span>
+          </a>
+        </div>
+      </div>
+    </div>
+    <% } %>
+  </section>
+
+  <!-- HORIZONTAL 16:9 LANDSCAPE ROWS (Netflix Browse Carousels) -->
+  <section class="nflx-rows">
+    <div class="nflx-row">
+      <div class="nflx-row-head">
+        <h2>New on AriseFlix</h2>
+        <a href="/movies" class="nflx-explore-link">Explore All ›</a>
+      </div>
+      <div class="nflx-carousel-wrap">
+        <button class="nflx-chev left" type="button" aria-label="Scroll left">‹</button>
+        <div class="nflx-row-track">
+          <% each(movies, m) { %>
+          <a href="/movies/<%= m.id %>" class="nflx-card-16x9">
+            <img src="<%= m.poster %>" alt="<%= m.title %>" loading="lazy" />
+            <span class="card-ribbon">A</span>
+            <div class="card-hover-overlay">
+              <div class="card-hover-title"><%= m.title %></div>
+              <div class="card-hover-meta"><%= m.category %> • <%= m.release_year %></div>
+            </div>
+            <span class="card-badge-bottom">Recently Added</span>
+          </a>
+          <% } %>
+        </div>
+        <button class="nflx-chev right" type="button" aria-label="Scroll right">›</button>
+      </div>
+    </div>
+
+    <div class="nflx-row">
+      <div class="nflx-row-head">
+        <h2>Watch It Again &amp; Featured Picks</h2>
+        <a href="/movies" class="nflx-explore-link">Explore All ›</a>
+      </div>
+      <div class="nflx-carousel-wrap">
+        <button class="nflx-chev left" type="button" aria-label="Scroll left">‹</button>
+        <div class="nflx-row-track">
+          <% each(movies, m) { %>
+          <a href="/watch/<%= m.id %>" class="nflx-card-16x9">
+            <img src="<%= m.poster %>" alt="<%= m.title %>" loading="lazy" />
+            <span class="card-ribbon">HD</span>
+            <div class="card-hover-overlay">
+              <div class="card-hover-title">▶ <%= m.title %></div>
+              <div class="card-hover-meta"><%= m.category %></div>
+            </div>
+          </a>
+          <% } %>
+        </div>
+        <button class="nflx-chev right" type="button" aria-label="Scroll right">›</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>

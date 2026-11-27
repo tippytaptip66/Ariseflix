@@ -1,0 +1,37 @@
+<%- include('partials/header') %>
+
+<main class="nflx-main">
+  <section class="nflx-sub-header">
+    <div class="nflx-sub-title-wrap">
+      <span class="purple-bar" aria-hidden="true"></span>
+      <h1 class="nflx-sub-title">Movies — <%= selectedCategory %></h1>
+    </div>
+    <div class="nflx-genre-pills">
+      <a href="/movies" class="nflx-pill">All</a>
+      <% each(categories, cat) { %>
+      <a href="/movies?category=<%= cat.name %>" class="nflx-pill"><%= cat.name %></a>
+      <% } %>
+    </div>
+  </section>
+
+  <section class="nflx-catalog-pad">
+    <div class="nflx-catalog-search">
+      <input id="movie-search-input" type="search" class="nflx-input-field" placeholder="Search titles, categories, or descriptions…" />
+    </div>
+
+    <div id="movies-grid" class="nflx-grid-16x9">
+      <% each(movies, m) { %>
+      <a href="/movies/<%= m.id %>" class="nflx-card-16x9 grid-card">
+        <img src="<%= m.poster %>" alt="<%= m.title %>" loading="lazy" />
+        <span class="card-ribbon">A</span>
+        <div class="card-hover-overlay visible-title">
+          <div class="card-hover-title"><%= m.title %></div>
+          <div class="card-hover-meta"><%= m.category %> • <%= m.release_year %></div>
+        </div>
+      </a>
+      <% } %>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>

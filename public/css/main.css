@@ -1,0 +1,854 @@
+:root {
+  --nflx-bg: #000000;
+  --nflx-bg-elevated: #141414;
+  --nflx-surface: #161616;
+  --nflx-menu: #232323;
+  --nflx-border: rgba(255, 255, 255, 0.08);
+  --nflx-border-input: rgba(128, 128, 128, 0.7);
+  /* Netflix Red (#E50914) replaced with AriseFlix Purple */
+  --arise-purple: #8b5cf6;
+  --arise-purple-solid: #7c3aed;
+  --arise-purple-hover: #9333ea;
+  --arise-purple-pressed: #6d28d9;
+  --arise-purple-glow: rgba(139, 92, 246, 0.4);
+  --text-primary: #ffffff;
+  --text-secondary: rgba(255, 255, 255, 0.72);
+  --text-muted: rgba(255, 255, 255, 0.5);
+  --header-height: 80px;
+  --gutter: 48px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body.nflx-body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--nflx-bg);
+  color: var(--text-primary);
+  font-family: "Helvetica Neue", "Segoe UI", Roboto, Ubuntu, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.hidden { display: none !important; }
+.muted { color: var(--text-secondary); font-size: 14px; }
+.error-text { color: #f87171; font-size: 13px; margin-top: 10px; }
+
+/* HEADER (Netflix 80px sticky top scrim + pill nav) */
+.nflx-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: var(--header-height);
+  padding: 0 var(--gutter);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0) 100%);
+  transition: background-color 400ms cubic-bezier(0, 0, 1, 1);
+}
+
+.nflx-header.scrolled {
+  background-color: rgba(14, 12, 24, 0.96);
+  border-bottom: 1px solid rgba(139, 92, 246, 0.16);
+}
+
+.nflx-header-left {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.ariseflix-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.ariseflix-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: linear-gradient(145deg, #a855f7 0%, #6d28d9 100%);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 17px;
+  box-shadow: 0 0 16px rgba(139, 92, 246, 0.5);
+}
+
+.ariseflix-text {
+  font-weight: 900;
+  font-size: 21px;
+  letter-spacing: 0.08em;
+  color: var(--arise-purple);
+  text-shadow: 0 2px 14px rgba(124, 58, 237, 0.45);
+}
+
+.nflx-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nflx-nav-pill {
+  text-decoration: none;
+  color: var(--text-secondary);
+  font-size: 15px;
+  font-weight: 400;
+  padding: 10px 16px;
+  border-radius: 24px;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.nflx-nav-pill:hover {
+  color: #ffffff;
+  background-color: rgba(128, 128, 128, 0.35);
+}
+
+.nflx-nav-pill.active {
+  color: #ffffff;
+  font-weight: 600;
+  background-color: rgba(139, 92, 246, 0.28);
+  border: 1px solid rgba(168, 85, 247, 0.45);
+}
+
+.nflx-header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.nflx-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 24px;
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+
+.nflx-search-wrap.open {
+  background: rgba(22, 22, 22, 0.9);
+  border: 1px solid var(--arise-purple);
+  padding-right: 12px;
+}
+
+.nflx-icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.nflx-icon-btn:hover {
+  background: rgba(128, 128, 128, 0.3);
+}
+
+.nflx-search-input {
+  width: 0;
+  opacity: 0;
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  font-size: 14px;
+  outline: none;
+  transition: width 220ms ease, opacity 180ms ease;
+}
+
+.nflx-search-wrap.open .nflx-search-input {
+  width: 200px;
+  opacity: 1;
+}
+
+.nflx-profile-btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.nflx-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  object-fit: cover;
+  border: 1px solid rgba(168, 85, 247, 0.55);
+}
+
+/* SUB-HEADER (Netflix Browse Genre Header) */
+.nflx-main {
+  flex: 1;
+}
+
+.nflx-sub-header {
+  min-height: 70px;
+  padding: 12px var(--gutter) 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.nflx-sub-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.purple-bar {
+  width: 4px;
+  height: 31px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #a855f7 0%, #7c3aed 100%);
+  box-shadow: 0 0 12px rgba(139, 92, 246, 0.65);
+}
+
+.nflx-sub-title {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.nflx-genre-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nflx-pill {
+  text-decoration: none;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 7px 16px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  transition: all 180ms ease;
+}
+
+.nflx-pill:hover {
+  background: rgba(139, 92, 246, 0.22);
+  color: #ffffff;
+}
+
+.nflx-pill.active {
+  background: var(--arise-purple-solid);
+  color: #ffffff;
+  border-color: var(--arise-purple);
+}
+
+/* INSET BILLBOARD (Netflix 2.18:1 Featured Card) */
+.nflx-billboard-wrap {
+  padding: 4px var(--gutter) 32px;
+}
+
+.nflx-billboard {
+  position: relative;
+  min-height: 440px;
+  aspect-ratio: 2.18 / 1;
+  max-height: 620px;
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: flex-end;
+  padding: 44px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 60px rgba(124, 58, 237, 0.14);
+}
+
+.nflx-billboard-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  z-index: 0;
+}
+
+.nflx-billboard-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.9) 0%, rgba(16, 10, 32, 0.52) 52%, rgba(0, 0, 0, 0.12) 100%),
+    linear-gradient(0deg, rgba(0, 0, 0, 0.88) 0%, transparent 55%);
+}
+
+.nflx-billboard-content {
+  position: relative;
+  z-index: 2;
+  max-width: 560px;
+}
+
+.nflx-n-series {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  color: #e9d5ff;
+  margin-bottom: 10px;
+}
+
+.n-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--arise-purple-solid);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.nflx-billboard-title {
+  font-size: clamp(28px, 3.8vw, 48px);
+  font-weight: 800;
+  line-height: 1.08;
+  margin-bottom: 12px;
+}
+
+.nflx-billboard-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-bottom: 14px;
+}
+
+.meta-match {
+  color: #c084fc;
+  font-weight: 700;
+}
+
+.maturity-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+}
+
+.nflx-billboard-desc {
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.85);
+  margin-bottom: 24px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.nflx-billboard-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* 48px Tall Netflix Pill Buttons (Purple Accent variant) */
+.nflx-btn-play {
+  height: 48px;
+  padding: 0 26px;
+  border-radius: 24px;
+  background: #ffffff;
+  color: #000000;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.nflx-btn-play:hover {
+  background: #e9d5ff;
+  transform: scale(1.02);
+}
+
+.nflx-btn-info {
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(109, 109, 110, 0.68);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.nflx-btn-info:hover {
+  background: rgba(139, 92, 246, 0.45);
+}
+
+.nflx-purple-cta {
+  height: 46px;
+  padding: 0 24px;
+  border-radius: 24px;
+  border: none;
+  background: var(--arise-purple-solid);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.nflx-purple-cta:hover {
+  background: var(--arise-purple-hover);
+}
+
+.nflx-recent-corner {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  z-index: 2;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 4px;
+  background: rgba(124, 58, 237, 0.88);
+  color: #ffffff;
+}
+
+/* HORIZONTAL 16:9 CAROUSEL ROWS */
+.nflx-rows {
+  padding: 0 var(--gutter) 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 38px;
+}
+
+.nflx-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.nflx-row-head h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.nflx-explore-link {
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: #c084fc;
+}
+
+.nflx-carousel-wrap {
+  position: relative;
+}
+
+.nflx-row-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 240px;
+  gap: 8px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  padding: 8px 0;
+  scrollbar-width: none;
+}
+
+.nflx-row-track::-webkit-scrollbar {
+  display: none;
+}
+
+.nflx-chev {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 6;
+  width: 34px;
+  height: 64px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #ffffff;
+  font-size: 26px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 180ms ease, background-color 180ms ease;
+}
+
+.nflx-carousel-wrap:hover .nflx-chev {
+  opacity: 1;
+}
+
+.nflx-chev:hover {
+  background: rgba(124, 58, 237, 0.85);
+}
+
+.nflx-chev.left { left: 4px; }
+.nflx-chev.right { right: 4px; }
+
+.nflx-card-16x9 {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--nflx-surface);
+  border: 1px solid var(--nflx-border);
+  text-decoration: none;
+  color: #ffffff;
+  transition: transform 200ms ease-in-out, box-shadow 200ms ease-in-out;
+}
+
+.nflx-card-16x9:hover {
+  transform: scale(1.06);
+  z-index: 4;
+  border-color: var(--arise-purple);
+  box-shadow: 0 12px 28px rgba(124, 58, 237, 0.4);
+}
+
+.nflx-card-16x9 img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.card-ribbon {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--arise-purple-solid);
+  color: #ffffff;
+}
+
+.card-hover-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.15) 60%, transparent 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 12px;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.nflx-card-16x9:hover .card-hover-overlay,
+.card-hover-overlay.visible-title {
+  opacity: 1;
+}
+
+.card-hover-title {
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-hover-meta {
+  font-size: 11.5px;
+  color: #d8b4fe;
+}
+
+.card-badge-bottom {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 3px 3px 0 0;
+  background: var(--arise-purple-solid);
+  color: #ffffff;
+}
+
+.nflx-card-16x9:hover .card-badge-bottom {
+  opacity: 0;
+}
+
+/* CATALOG GRID & INPUTS */
+.nflx-catalog-pad {
+  padding: 8px var(--gutter) 56px;
+}
+
+.nflx-catalog-search {
+  max-width: 480px;
+  margin-bottom: 24px;
+}
+
+.nflx-input-field {
+  width: 100%;
+  padding: 13px 16px;
+  border-radius: 4px;
+  border: 1px solid var(--nflx-border-input);
+  background: rgba(22, 22, 22, 0.85);
+  color: #ffffff;
+  font-size: 16px;
+  outline: none;
+}
+
+.nflx-input-field:focus {
+  border-color: var(--arise-purple);
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.28);
+}
+
+.nflx-grid-16x9 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+/* WATCH PAGE */
+.nflx-watch-page {
+  padding: 20px var(--gutter) 48px;
+}
+
+.nflx-watch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.nflx-watch-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nflx-player-box {
+  background: #000000;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.8);
+}
+
+.nflx-player-box video {
+  width: 100%;
+  max-height: 76vh;
+  display: block;
+}
+
+.nflx-watch-desc {
+  margin-top: 18px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  max-width: 820px;
+}
+
+/* LOGIN & ADMIN */
+.nflx-login-page {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 40px 20px;
+}
+
+.nflx-login-bg {
+  position: absolute;
+  inset: 0;
+  background: url('/images/arise-banner.jpg') center/cover no-repeat;
+  opacity: 0.28;
+}
+
+.nflx-login-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.68);
+}
+
+.nflx-login-box {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 420px;
+  padding: 48px 42px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.82);
+  border: 1px solid rgba(139, 92, 246, 0.25);
+}
+
+.nflx-login-box h1 {
+  font-size: 32px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.nflx-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.nflx-admin-page {
+  padding: 24px var(--gutter) 56px;
+}
+
+.admin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.sync-feedback {
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: rgba(124, 58, 237, 0.2);
+  border: 1px solid var(--arise-purple);
+  margin-bottom: 20px;
+}
+
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.stat-card {
+  background: var(--nflx-surface);
+  border: 1px solid var(--nflx-border);
+  border-radius: 8px;
+  padding: 18px;
+}
+
+.stat-label { display: block; color: var(--text-secondary); font-size: 13px; margin-bottom: 6px; }
+.stat-value { font-size: 26px; color: #c084fc; }
+.admin-section { margin-bottom: 32px; }
+.inline-form { display: flex; gap: 10px; margin-top: 10px; max-width: 480px; }
+.table-wrap { overflow-x: auto; margin-top: 12px; }
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--nflx-surface);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.admin-table th, .admin-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13.5px;
+}
+
+.admin-table input {
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 6px 8px;
+  border-radius: 4px;
+  width: 100%;
+}
+
+.action-cell { display: flex; gap: 8px; }
+
+.btn-danger {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  background: rgba(244, 63, 94, 0.16);
+  color: #fda4af;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* FOOTER (Netflix 4-Column Member Footer) */
+.nflx-footer {
+  background: var(--nflx-surface);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 40px var(--gutter);
+  color: var(--text-muted);
+}
+
+.nflx-footer-inner {
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.nflx-footer-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.ariseflix-footer-brand {
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: var(--arise-purple);
+}
+
+.nflx-footer-sub {
+  font-size: 13px;
+}
+
+.nflx-footer-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px 24px;
+  margin-bottom: 24px;
+}
+
+.nflx-footer-grid a {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 13px;
+}
+
+.nflx-footer-grid a:hover {
+  text-decoration: underline;
+  color: #c084fc;
+}
+
+.nflx-copyright {
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  :root { --gutter: 24px; }
+  .nflx-billboard { aspect-ratio: auto; min-height: 360px; padding: 24px; }
+  .nflx-footer-grid { grid-template-columns: repeat(2, 1fr); }
+}

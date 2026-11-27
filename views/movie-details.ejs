@@ -1,0 +1,38 @@
+<%- include('partials/header') %>
+
+<main class="nflx-main">
+  <section class="nflx-billboard-wrap detail-hero-wrap">
+    <div class="nflx-billboard detail-billboard">
+      <div class="nflx-billboard-bg" style="background-image:url('<%= movie.poster %>')"></div>
+      <div class="nflx-billboard-scrim"></div>
+      <div class="nflx-billboard-content">
+        <div class="nflx-n-series">
+          <span class="n-badge">A</span>
+          <span><%= movie.category %></span>
+        </div>
+        <h1 class="nflx-billboard-title"><%= movie.title %></h1>
+        <div class="nflx-billboard-meta">
+          <span class="meta-match"><%= sizeGb %></span>
+          <span>•</span>
+          <span><%= movie.width %>×<%= movie.height %></span>
+          <span>•</span>
+          <span><%= movie.release_year %></span>
+          <span class="maturity-pill"><%= movie.mime_type %></span>
+        </div>
+        <p class="nflx-billboard-desc"><%= movie.description %></p>
+        <div class="nflx-billboard-actions">
+          <a href="/watch/<%= movie.id %>" class="nflx-btn-play">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            <span>Play</span>
+          </a>
+          <a href="/movies" class="nflx-btn-info">
+            <span>← Back to Browse</span>
+          </a>
+        </div>
+      </div>
+      <span class="nflx-recent-corner">Telegram Msg #<%= movie.telegram_message_id %></span>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>

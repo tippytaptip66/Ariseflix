@@ -1,0 +1,8 @@
+# Works immediately on your Oracle VM's public IP over HTTP (port 80).
+# Once you point a domain name (e.g. watch.yourdomain.com) to your Oracle IP,
+# replace `:80` below with `watch.yourdomain.com` for automatic free HTTPS!
+:80 {
+	reverse_proxy ariseflix:3000 {
+		flush_interval -1
+	}
+}

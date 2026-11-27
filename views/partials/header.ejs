@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= pageTitle %></title>
+  <link rel="stylesheet" href="/css/main.css" />
+</head>
+<body class="nflx-body">
+  <header id="site-header" class="nflx-header">
+    <div class="nflx-header-left">
+      <a href="/" class="ariseflix-wordmark" aria-label="AriseFlix Home">
+        <span class="ariseflix-mark">A</span>
+        <span class="ariseflix-text">ARISEFLIX</span>
+      </a>
+      <nav class="nflx-nav" aria-label="Main navigation">
+        <a href="/" class="nflx-nav-pill" data-nav="/">Home</a>
+        <a href="/movies" class="nflx-nav-pill" data-nav="/movies">Movies</a>
+        <a href="/admin" class="nflx-nav-pill" data-nav="/admin">Admin</a>
+      </nav>
+    </div>
+
+    <div class="nflx-header-right">
+      <form id="header-search-form" class="nflx-search-wrap" action="/movies" method="get">
+        <button id="header-search-toggle" class="nflx-icon-btn" type="button" aria-label="Search">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        </button>
+        <input id="header-search-input" class="nflx-search-input" type="search" placeholder="Titles, genres…" aria-label="Search titles" />
+      </form>
+
+      <a href="/admin" class="nflx-profile-btn" title="Admin Dashboard">
+        <img src="/images/arise-emblem.jpg" alt="AriseFlix Admin" class="nflx-avatar" />
+      </a>
+    </div>
+  </header>

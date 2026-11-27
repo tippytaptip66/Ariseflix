@@ -1,0 +1,22 @@
+<%- include('partials/header') %>
+
+<main class="nflx-main nflx-watch-page">
+  <div class="nflx-watch-bar">
+    <a href="/movies/<%= movie.id %>" class="nflx-btn-info">← Back to Details</a>
+    <div class="nflx-watch-title">
+      <span class="n-badge">A</span>
+      <h2><%= movie.title %></h2>
+    </div>
+    <span class="maturity-pill"><%= movie.mime_type %></span>
+  </div>
+
+  <div class="nflx-player-box">
+    <video id="arise-player" controls autoplay playsinline preload="metadata" src="/stream/<%= movie.id %>"></video>
+  </div>
+
+  <div class="nflx-watch-desc">
+    <p><%= movie.description %></p>
+  </div>
+</main>
+
+<%- include('partials/footer') %>

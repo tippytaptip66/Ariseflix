@@ -1,0 +1,51 @@
+services:
+  db:
+    image: mariadb:11.4
+    container_name: ariseflix-db
+    restart: unless-stopped
+    environment:
+      MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"
+      MARIADB_DATABASE: telegram_movie_streaming
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  ariseflix:
+    build: .
+    container_name: ariseflix-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: mysql://root:@db:3306/telegram_movie_streaming
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: 3000
+    volumes:
+      - ./data:/app/data
+      - ./public/images/posters:/app/public/images/posters
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: ariseflix-proxy
+    restart: unless-stopped
+    depends_on:
+      - ariseflix
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  mariadb_data:
+  caddy_data:
+  caddy_config:

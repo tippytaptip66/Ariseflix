@@ -1,0 +1,19 @@
+<%- include('partials/header') %>
+
+<main class="nflx-login-page">
+  <div class="nflx-login-bg"></div>
+  <div class="nflx-login-scrim"></div>
+  <div class="nflx-login-box">
+    <h1>Sign In</h1>
+    <p class="muted" style="margin-bottom:20px">AriseFlix Admin Console</p>
+    <form id="admin-login-form" class="nflx-login-form">
+      <input id="admin-username" class="nflx-input-field" type="text" placeholder="Username" value="admin" required />
+      <input id="admin-password" class="nflx-input-field" type="password" placeholder="Password" required />
+      <button type="submit" class="nflx-purple-cta">Sign In</button>
+    </form>
+    <p id="admin-login-error" class="error-text hidden"></p>
+  </div>
+</main>
+
+<script src="/js/admin.js"></script>
+<%- include('partials/footer') %>

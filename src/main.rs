@@ -1,0 +1,116 @@
+mod config;
+mod database;
+mod middleware;
+mod routes;
+mod services;
+mod state;
+mod streaming;
+mod telegram;
+mod views_engine;
+
+use axum::{
+    routing::{get, post, put},
+    Router,
+};
+use std::sync::Arc;
+use tokio::sync::Semaphore;
+use tower_http::services::ServeDir;
+use tower_http::trace::TraceLayer;
+
+use crate::config::AppConfig;
+use crate::state::AppState;
+use crate::telegram::TelegramManager;
+
+#[tokio::main]
+async fn main() {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "telegram_movie_streaming=info,tower_http=info".into()),
+        )
+        .init();
+
+    let config = AppConfig::from_env();
+    tracing::info!("Connecting to MySQL at {}", config.database_url);
+
+    let db = database::connect_and_migrate(
+        &config.database_url,
+        &config.admin_username,
+        &config.admin_password,
+    )
+    .await
+    .expect("Failed to connect to MySQL and run migrations");
+
+    let telegram = TelegramManager::connect_from_config(&config).await;
+
+    if let Some(client) = telegram.get_client().await {
+        if !config.telegram_phone_number.trim().is_empty() {
+            if let Err(err) = telegram::auth::interactive_login_if_needed(
+                &client,
+                &config.telegram_phone_number,
+                &config.telegram_api_hash,
+            )
+            .await
+            {
+                tracing::warn!("Telegram interactive sign-in skipped/failed: {err}");
+            }
+        }
+    }
+
+    let app_state = AppState {
+        config: config.clone(),
+        db,
+        telegram,
+        stream_semaphore: Arc::new(Semaphore::new(config.max_concurrent_streams)),
+    };
+
+    let app = Router::new()
+        // EJS Page Routes
+        .route("/", get(routes::movies::page_home))
+        .route("/movies", get(routes::movies::page_movies))
+        .route("/movies/:id", get(routes::movies::page_movie_details))
+        .route("/watch/:id", get(routes::movies::page_watch))
+        .route("/admin", get(routes::admin::page_admin_dashboard))
+        .route("/admin/login", get(routes::admin::page_admin_login))
+        // Public Catalog REST API
+        .route("/api/movies", get(routes::movies::api_list_movies))
+        .route("/api/movies/search", get(routes::movies::api_search_movies))
+        .route("/api/movies/:id", get(routes::movies::api_get_movie))
+        .route("/api/categories", get(routes::movies::api_list_categories))
+        // Admin API
+        .route("/api/admin/login", post(routes::admin::api_admin_login))
+        .route("/api/admin/logout", post(routes::admin::api_admin_logout))
+        .route("/api/admin/telegram/status", get(routes::admin::api_telegram_status))
+        .route("/api/admin/telegram/sync", post(routes::admin::api_telegram_sync))
+        .route("/api/admin/movies", get(routes::admin::api_admin_list_movies))
+        .route(
+            "/api/admin/movies/:id",
+            put(routes::admin::api_admin_update_movie).delete(routes::admin::api_admin_delete_movie),
+        )
+        .route("/api/admin/categories", post(routes::admin::api_admin_add_category))
+        .route("/api/admin/logs", get(routes::admin::api_admin_sync_logs))
+        // >2 GB HTTP Range Video Streaming Route
+        .route("/stream/:movieId", get(routes::streaming::stream_movie))
+        // Static public assets
+        .nest_service("/css", ServeDir::new("public/css"))
+        .nest_service("/js", ServeDir::new("public/js"))
+        .nest_service("/images", ServeDir::new("public/images"))
+        .layer(TraceLayer::new_for_http())
+        .with_state(app_state);
+
+    let addr = format!("{}:{}", config.server_host, config.server_port);
+    let listener = tokio::net::TcpListener::bind(&addr)
+        .await
+        .expect("Failed to bind server address");
+    tracing::info!("AriseFlix Telegram Streaming listening on http://{addr}");
+
+    axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal())
+        .await
+        .expect("Server error");
+}
+
+async fn shutdown_signal() {
+    let _ = tokio::signal::ctrl_c().await;
+    tracing::info!("Graceful shutdown signal received");
+}

@@ -1,0 +1,137 @@
+use crate::database::models::{Category, Movie, SyncLog, UpdateMoviePayload};
+use sqlx::MySqlPool;
+
+pub async fn list_movies(
+    pool: &MySqlPool,
+    category: Option<&str>,
+    limit: i64,
+    offset: i64,
+) -> Result<Vec<Movie>, sqlx::Error> {
+    if let Some(cat) = category.filter(|c| !c.is_empty() && *c != "All") {
+        sqlx::query_as::<_, Movie>(
+            "SELECT * FROM movies WHERE category = ? ORDER BY created_at DESC LIMIT ? OFFSET ?",
+        )
+        .bind(cat)
+        .bind(limit)
+        .bind(offset)
+        .fetch_all(pool)
+        .await
+    } else {
+        sqlx::query_as::<_, Movie>(
+            "SELECT * FROM movies ORDER BY created_at DESC LIMIT ? OFFSET ?",
+        )
+        .bind(limit)
+        .bind(offset)
+        .fetch_all(pool)
+        .await
+    }
+}
+
+pub async fn get_movie_by_id(pool: &MySqlPool, id: i64) -> Result<Option<Movie>, sqlx::Error> {
+    sqlx::query_as::<_, Movie>("SELECT * FROM movies WHERE id = ? LIMIT 1")
+        .bind(id)
+        .fetch_optional(pool)
+        .await
+}
+
+pub async fn search_movies(pool: &MySqlPool, q: &str) -> Result<Vec<Movie>, sqlx::Error> {
+    let like = format!("%{}%", q.trim());
+    sqlx::query_as::<_, Movie>(
+        "SELECT * FROM movies WHERE title LIKE ? OR description LIKE ? OR category LIKE ? ORDER BY created_at DESC LIMIT 60",
+    )
+    .bind(&like)
+    .bind(&like)
+    .bind(&like)
+    .fetch_all(pool)
+    .await
+}
+
+pub async fn list_categories(pool: &MySqlPool) -> Result<Vec<Category>, sqlx::Error> {
+    sqlx::query_as::<_, Category>("SELECT * FROM categories ORDER BY name ASC")
+        .fetch_all(pool)
+        .await
+}
+
+pub async fn add_category(pool: &MySqlPool, name: &str) -> Result<(), sqlx::Error> {
+    let trimmed = name.trim();
+    let slug = trimmed
+        .to_lowercase()
+        .replace(|c: char| !c.is_alphanumeric(), "-")
+        .trim_matches('-')
+        .to_string();
+    sqlx::query("INSERT IGNORE INTO categories (name, slug) VALUES (?, ?)")
+        .bind(trimmed)
+        .bind(slug)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn update_movie(
+    pool: &MySqlPool,
+    id: i64,
+    payload: &UpdateMoviePayload,
+) -> Result<bool, sqlx::Error> {
+    let res = sqlx::query(
+        "UPDATE movies SET title = ?, description = ?, poster = ?, category = ?, release_year = ? WHERE id = ?",
+    )
+    .bind(&payload.title)
+    .bind(&payload.description)
+    .bind(&payload.poster)
+    .bind(&payload.category)
+    .bind(payload.release_year)
+    .bind(id)
+    .execute(pool)
+    .await?;
+    Ok(res.rows_affected() > 0)
+}
+
+pub async fn delete_movie(pool: &MySqlPool, id: i64) -> Result<bool, sqlx::Error> {
+    let res = sqlx::query("DELETE FROM movies WHERE id = ?")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(res.rows_affected() > 0)
+}
+
+pub async fn record_movie_view(
+    pool: &MySqlPool,
+    movie_id: i64,
+    viewer_ip: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("INSERT INTO movie_views (movie_id, viewer_ip) VALUES (?, ?)")
+        .bind(movie_id)
+        .bind(viewer_ip)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn get_stats(pool: &MySqlPool) -> Result<(i64, i64), sqlx::Error> {
+    let (total_movies,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM movies")
+        .fetch_one(pool)
+        .await?;
+    let (total_views,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM movie_views")
+        .fetch_one(pool)
+        .await?;
+    Ok((total_movies, total_views))
+}
+
+pub async fn list_sync_logs(pool: &MySqlPool) -> Result<Vec<SyncLog>, sqlx::Error> {
+    sqlx::query_as::<_, SyncLog>("SELECT * FROM sync_logs ORDER BY created_at DESC LIMIT 25")
+        .fetch_all(pool)
+        .await
+}
+
+pub async fn refresh_movie_file_reference(
+    pool: &MySqlPool,
+    movie_id: i64,
+    new_ref: &[u8],
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE movies SET file_reference = ? WHERE id = ?")
+        .bind(new_ref)
+        .bind(movie_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}

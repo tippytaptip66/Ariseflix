@@ -1,0 +1,108 @@
+<%- include('partials/header') %>
+
+<main class="nflx-main nflx-admin-page">
+  <div class="admin-header">
+    <div>
+      <div class="nflx-sub-title-wrap">
+        <span class="purple-bar" aria-hidden="true"></span>
+        <h1>AriseFlix Admin Dashboard</h1>
+      </div>
+      <p class="muted" style="margin-top:8px">Channel: @<%= telegramStatus.channel_username %> • Connected: <%= telegramStatus.connected %> • Authorized: <%= telegramStatus.authorized %></p>
+    </div>
+    <div class="nflx-billboard-actions">
+      <button id="sync-btn" class="nflx-purple-cta" type="button">↻ Sync Telegram Channel</button>
+      <button id="logout-btn" class="nflx-btn-info" type="button">Sign Out</button>
+    </div>
+  </div>
+
+  <p id="sync-feedback" class="sync-feedback hidden"></p>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <span class="stat-label">Total Movies</span>
+      <strong class="stat-value"><%= totalMovies %></strong>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Total Views</span>
+      <strong class="stat-value"><%= totalViews %></strong>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Telegram Configured</span>
+      <strong class="stat-value"><%= telegramStatus.configured %></strong>
+    </div>
+  </div>
+
+  <section class="admin-section">
+    <h2>Add Category</h2>
+    <form id="add-category-form" class="inline-form">
+      <input id="new-category-name" class="nflx-input-field" type="text" placeholder="Category name (e.g. Anime)" required />
+      <button type="submit" class="nflx-btn-info">+ Add Category</button>
+    </form>
+  </section>
+
+  <section class="admin-section">
+    <h2>Movies in MySQL (<%= totalMovies %>)</h2>
+    <div class="table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Title</th>
+            <th>Category</th>
+            <th>Year</th>
+            <th>Size (Bytes)</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% each(movies, m) { %>
+          <tr data-movie-id="<%= m.id %>">
+            <td><%= m.id %></td>
+            <td><input class="edit-title" value="<%= m.title %>" /></td>
+            <td><input class="edit-cat" value="<%= m.category %>" /></td>
+            <td><input class="edit-year" value="<%= m.release_year %>" /></td>
+            <td><%= m.file_size %></td>
+            <td class="action-cell">
+              <button class="nflx-btn-info save-movie-btn" data-id="<%= m.id %>" data-poster="<%= m.poster %>" data-desc="<%= m.description %>" type="button">Save</button>
+              <button class="btn-danger del-movie-btn" data-id="<%= m.id %>" type="button">Delete</button>
+            </td>
+          </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="admin-section">
+    <h2>Recent Sync Logs</h2>
+    <div class="table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Channel</th>
+            <th>Status</th>
+            <th>Scanned</th>
+            <th>Added</th>
+            <th>Updated</th>
+            <th>Error</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% each(syncLogs, log) { %>
+          <tr>
+            <td>@<%= log.channel_username %></td>
+            <td><%= log.status %></td>
+            <td><%= log.messages_scanned %></td>
+            <td><%= log.movies_added %></td>
+            <td><%= log.movies_updated %></td>
+            <td><%= log.error_message %></td>
+          </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script src="/js/admin.js"></script>
+<%- include('partials/footer') %>
