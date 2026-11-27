@@ -1,19 +1,4 @@
-# AriseFlix — Rust + Telegram MTProto (>2 GB) + MySQL Streaming Platform
-
-A full-stack **Rust** movie streaming website (`axum` + `tokio` + `sqlx` + `grammers-client`) that uses a **public Telegram channel** as primary video storage and streams videos **above 2 GB** directly from Telegram to the browser via HTTP `206 Partial Content` byte-range requests without permanent local video storage.
-
----
-
-## 1. Library Verification (`grammers-client 0.10.0`)
-
-Before implementation, we verified `grammers-client v0.10.0` capabilities directly against its source:
-* **`upload.getFile` uses `offset: i64` and `limit: i32`**, supporting files well above 2 GB / 4 GB (`u64` byte offsets mapped to 512 KiB aligned chunks via `DownloadIter::chunk_size(524_288).skip_chunks(...)`).
-* **DC migration (`303 FILE_MIGRATE_X`) and `AUTH_KEY_UNREGISTERED`** are handled automatically inside `DownloadIter::next()`.
-* **Important limitation discovered in `grammers-client 0.10.0`:** `DownloadIter` does not automatically refresh expired `file_reference` tokens (`FILE_REFERENCE_EXPIRED`). To solve this, `src/streaming/chunks.rs` intercepts `FILE_REFERENCE_EXPIRED` errors, calls `telegram_service::refresh_file_reference_for_movie()` to re-fetch the channel message, updates MySQL `movies.file_reference`, and seamlessly resumes streaming at the current `u64` byte cursor.
-
----
-
-## 2. Prerequisites & Setup
+## 1. Prerequisites & Setup
 
 ### A. Rust & Cargo
 Rust `1.100.0` is installed at `C:\Users\admin\.cargo\bin\cargo.exe`.
