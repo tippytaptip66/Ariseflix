@@ -20,7 +20,7 @@ pub struct SearchParams {
 }
 
 pub async fn page_home(State(state): State<AppState>) -> Result<Html<String>, StatusCode> {
-    let movies = movie_service::list_movies(&state.db, None, 24, 0)
+    let movies = movie_service::list_movies(&state.db, None, 24, 0, true)
         .await
         .unwrap_or_default();
     let categories = movie_service::list_categories(&state.db)
@@ -30,7 +30,7 @@ pub async fn page_home(State(state): State<AppState>) -> Result<Html<String>, St
     let html = render_ejs_file(
         "home.ejs",
         &json!({
-            "pageTitle": "AriseFlix — Telegram Cloud Streaming",
+            "pageTitle": "AriseFlix — Private Cloud Streaming",
             "featured": featured,
             "hasFeatured": featured.is_some(),
             "movies": movies,
@@ -50,6 +50,7 @@ pub async fn page_movies(
         params.category.as_deref(),
         params.limit.unwrap_or(60),
         params.offset.unwrap_or(0),
+        true,
     )
     .await
     .unwrap_or_default();
@@ -73,7 +74,7 @@ pub async fn page_movie_details(
     Path(id): Path<i64>,
     State(state): State<AppState>,
 ) -> Result<Html<String>, StatusCode> {
-    let movie = movie_service::get_movie_by_id(&state.db, id)
+    let movie = movie_service::get_published_movie_by_id(&state.db, id)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
@@ -94,7 +95,7 @@ pub async fn page_watch(
     Path(id): Path<i64>,
     State(state): State<AppState>,
 ) -> Result<Html<String>, StatusCode> {
-    let movie = movie_service::get_movie_by_id(&state.db, id)
+    let movie = movie_service::get_published_movie_by_id(&state.db, id)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
@@ -118,6 +119,7 @@ pub async fn api_list_movies(
         params.category.as_deref(),
         params.limit.unwrap_or(50).min(200),
         params.offset.unwrap_or(0).max(0),
+        true,
     )
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
@@ -128,7 +130,7 @@ pub async fn api_get_movie(
     Path(id): Path<i64>,
     State(state): State<AppState>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let movie = movie_service::get_movie_by_id(&state.db, id)
+    let movie = movie_service::get_published_movie_by_id(&state.db, id)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;

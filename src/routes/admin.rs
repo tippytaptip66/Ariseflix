@@ -41,9 +41,11 @@ pub async fn page_admin_dashboard(
     let (total_movies, total_views) = movie_service::get_stats(&state.db)
         .await
         .unwrap_or((0, 0));
-    let movies = movie_service::list_movies(&state.db, None, 100, 0)
+    let movies = movie_service::list_movies(&state.db, None, 200, 0, false)
         .await
         .unwrap_or_default();
+    let published_count = movies.iter().filter(|m| m.is_published).count();
+    let pending_count = movies.len().saturating_sub(published_count);
     let categories = movie_service::list_categories(&state.db)
         .await
         .unwrap_or_default();
@@ -57,6 +59,8 @@ pub async fn page_admin_dashboard(
         &json!({
             "pageTitle": "Admin Dashboard — AriseFlix",
             "totalMovies": total_movies,
+            "publishedCount": published_count,
+            "pendingCount": pending_count,
             "totalViews": total_views,
             "movies": movies,
             "categories": categories,
@@ -132,7 +136,7 @@ pub async fn api_admin_list_movies(
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
     require_admin(&headers, &state.config.session_secret)?;
-    let movies = movie_service::list_movies(&state.db, None, 200, 0)
+    let movies = movie_service::list_movies(&state.db, None, 200, 0, false)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let (total_movies, total_views) = movie_service::get_stats(&state.db)
@@ -142,6 +146,50 @@ pub async fn api_admin_list_movies(
         "movies": movies,
         "stats": { "total_movies": total_movies, "total_views": total_views }
     })))
+}
+
+#[derive(Deserialize)]
+pub struct PublishPayload {
+    pub is_published: bool,
+}
+
+pub async fn api_admin_publish_movie(
+    Path(id): Path<i64>,
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<PublishPayload>,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    require_admin(&headers, &state.config.session_secret)?;
+    let ok = movie_service::set_movie_published(&state.db, id, payload.is_published)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if !ok {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    Ok(Json(json!({ "ok": true, "is_published": payload.is_published })))
+}
+
+pub async fn api_admin_approve_all(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    require_admin(&headers, &state.config.session_secret)?;
+    let updated = movie_service::approve_all_pending_movies(&state.db)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(json!({ "ok": true, "approved_count": updated })))
+}
+
+pub async fn api_admin_clear_chat(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    require_admin(&headers, &state.config.session_secret)?;
+    sqlx::query("DELETE FROM chat_messages")
+        .execute(&state.db)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(json!({ "ok": true })))
 }
 
 pub async fn api_admin_update_movie(

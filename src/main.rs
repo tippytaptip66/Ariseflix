@@ -70,6 +70,7 @@ async fn main() {
         .route("/movies", get(routes::movies::page_movies))
         .route("/movies/:id", get(routes::movies::page_movie_details))
         .route("/watch/:id", get(routes::movies::page_watch))
+        .route("/chat", get(routes::chat::page_chat))
         .route("/admin", get(routes::admin::page_admin_dashboard))
         .route("/admin/login", get(routes::admin::page_admin_login))
         // Public Catalog REST API
@@ -77,18 +78,30 @@ async fn main() {
         .route("/api/movies/search", get(routes::movies::api_search_movies))
         .route("/api/movies/:id", get(routes::movies::api_get_movie))
         .route("/api/categories", get(routes::movies::api_list_categories))
+        // Public Chat & User Auth API
+        .route("/api/chat/me", get(routes::chat::api_chat_me))
+        .route("/api/chat/register", post(routes::chat::api_chat_register))
+        .route("/api/chat/login", post(routes::chat::api_chat_login))
+        .route("/api/chat/logout", post(routes::chat::api_chat_logout))
+        .route(
+            "/api/chat/messages",
+            get(routes::chat::api_chat_list).post(routes::chat::api_chat_post),
+        )
         // Admin API
         .route("/api/admin/login", post(routes::admin::api_admin_login))
         .route("/api/admin/logout", post(routes::admin::api_admin_logout))
         .route("/api/admin/telegram/status", get(routes::admin::api_telegram_status))
         .route("/api/admin/telegram/sync", post(routes::admin::api_telegram_sync))
         .route("/api/admin/movies", get(routes::admin::api_admin_list_movies))
+        .route("/api/admin/movies/approve-all", post(routes::admin::api_admin_approve_all))
+        .route("/api/admin/movies/:id/publish", post(routes::admin::api_admin_publish_movie))
         .route(
             "/api/admin/movies/:id",
             put(routes::admin::api_admin_update_movie).delete(routes::admin::api_admin_delete_movie),
         )
         .route("/api/admin/categories", post(routes::admin::api_admin_add_category))
         .route("/api/admin/logs", get(routes::admin::api_admin_sync_logs))
+        .route("/api/admin/chat/clear", post(routes::admin::api_admin_clear_chat))
         // >2 GB HTTP Range Video Streaming Route
         .route("/stream/:movieId", get(routes::streaming::stream_movie))
         // Static public assets

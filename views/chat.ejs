@@ -1,0 +1,88 @@
+<%- include('partials/header') %>
+
+<main class="nflx-main nflx-chat-page">
+  <div class="chat-header">
+    <div>
+      <div class="nflx-sub-title-wrap">
+        <span class="purple-bar" aria-hidden="true"></span>
+        <h1>Community Live Chat</h1>
+      </div>
+      <p class="muted" style="margin-top:8px">
+        Chat across networks • History keeps up to <strong><%= maxMessages %></strong> messages (older messages auto-clear).
+      </p>
+    </div>
+    <div id="chat-user-bar" class="chat-user-bar">
+      <% if (isSignedIn) { %>
+        <span class="chat-user-pill">Signed in as <strong><%= currentUser %></strong></span>
+        <button id="chat-logout-btn" class="nflx-btn-info" type="button">Sign Out</button>
+      <% } else { %>
+        <span class="chat-user-pill muted">Viewing as Guest</span>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="chat-layout">
+    <section class="chat-panel">
+      <div class="chat-panel-top">
+        <span>Recent Messages (<span id="chat-count">0</span> / <%= maxMessages %>)</span>
+        <button id="chat-refresh-btn" class="nflx-btn-info chat-mini-btn" type="button">↻ Refresh</button>
+      </div>
+
+      <div id="chat-messages" class="chat-messages" aria-live="polite">
+        <p class="muted">Loading messages…</p>
+      </div>
+
+      <form id="chat-send-form" class="chat-compose <% if (!isSignedIn) { %>hidden<% } %>">
+        <input
+          id="chat-input"
+          class="nflx-input-field"
+          type="text"
+          maxlength="500"
+          placeholder="Write a message (max 500 chars)…"
+          required
+        />
+        <button type="submit" class="nflx-purple-cta">Send</button>
+      </form>
+      <p id="chat-send-error" class="error-text hidden"></p>
+    </section>
+
+    <aside id="chat-auth-panel" class="chat-auth-card <% if (isSignedIn) { %>hidden<% } %>">
+      <div class="chat-auth-tabs">
+        <button id="tab-signin" class="chat-tab active" type="button">Sign In</button>
+        <button id="tab-register" class="chat-tab" type="button">Create Account</button>
+      </div>
+
+      <p id="chat-auth-hint" class="muted" style="font-size:13px;margin-bottom:14px">
+        Sign in with your credentials to post in the live chat from any network.
+      </p>
+
+      <form id="chat-auth-form" class="nflx-login-form">
+        <input
+          id="chat-auth-username"
+          class="nflx-input-field"
+          type="text"
+          minlength="3"
+          maxlength="32"
+          placeholder="Username (3–32 chars)"
+          required
+        />
+        <input
+          id="chat-auth-password"
+          class="nflx-input-field"
+          type="password"
+          minlength="4"
+          maxlength="128"
+          placeholder="Password (min 4 chars)"
+          required
+        />
+        <p id="chat-auth-error" class="error-text hidden"></p>
+        <button id="chat-auth-submit" type="submit" class="nflx-purple-cta" style="width:100%">
+          Sign In
+        </button>
+      </form>
+    </aside>
+  </div>
+</main>
+
+<script src="/js/chat.js"></script>
+<%- include('partials/footer') %>

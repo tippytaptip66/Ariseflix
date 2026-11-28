@@ -6,24 +6,48 @@ pub async fn list_movies(
     category: Option<&str>,
     limit: i64,
     offset: i64,
+    published_only: bool,
 ) -> Result<Vec<Movie>, sqlx::Error> {
-    if let Some(cat) = category.filter(|c| !c.is_empty() && *c != "All") {
-        sqlx::query_as::<_, Movie>(
-            "SELECT * FROM movies WHERE category = ? ORDER BY created_at DESC LIMIT ? OFFSET ?",
-        )
-        .bind(cat)
-        .bind(limit)
-        .bind(offset)
-        .fetch_all(pool)
-        .await
-    } else {
-        sqlx::query_as::<_, Movie>(
-            "SELECT * FROM movies ORDER BY created_at DESC LIMIT ? OFFSET ?",
-        )
-        .bind(limit)
-        .bind(offset)
-        .fetch_all(pool)
-        .await
+    let has_cat = category.filter(|c| !c.is_empty() && *c != "All");
+    match (has_cat, published_only) {
+        (Some(cat), true) => {
+            sqlx::query_as::<_, Movie>(
+                "SELECT * FROM movies WHERE is_published = 1 AND category = ? ORDER BY created_at DESC LIMIT ? OFFSET ?",
+            )
+            .bind(cat)
+            .bind(limit)
+            .bind(offset)
+            .fetch_all(pool)
+            .await
+        }
+        (Some(cat), false) => {
+            sqlx::query_as::<_, Movie>(
+                "SELECT * FROM movies WHERE category = ? ORDER BY is_published ASC, created_at DESC LIMIT ? OFFSET ?",
+            )
+            .bind(cat)
+            .bind(limit)
+            .bind(offset)
+            .fetch_all(pool)
+            .await
+        }
+        (None, true) => {
+            sqlx::query_as::<_, Movie>(
+                "SELECT * FROM movies WHERE is_published = 1 ORDER BY created_at DESC LIMIT ? OFFSET ?",
+            )
+            .bind(limit)
+            .bind(offset)
+            .fetch_all(pool)
+            .await
+        }
+        (None, false) => {
+            sqlx::query_as::<_, Movie>(
+                "SELECT * FROM movies ORDER BY is_published ASC, created_at DESC LIMIT ? OFFSET ?",
+            )
+            .bind(limit)
+            .bind(offset)
+            .fetch_all(pool)
+            .await
+        }
     }
 }
 
@@ -34,10 +58,17 @@ pub async fn get_movie_by_id(pool: &MySqlPool, id: i64) -> Result<Option<Movie>,
         .await
 }
 
+pub async fn get_published_movie_by_id(pool: &MySqlPool, id: i64) -> Result<Option<Movie>, sqlx::Error> {
+    sqlx::query_as::<_, Movie>("SELECT * FROM movies WHERE id = ? AND is_published = 1 LIMIT 1")
+        .bind(id)
+        .fetch_optional(pool)
+        .await
+}
+
 pub async fn search_movies(pool: &MySqlPool, q: &str) -> Result<Vec<Movie>, sqlx::Error> {
     let like = format!("%{}%", q.trim());
     sqlx::query_as::<_, Movie>(
-        "SELECT * FROM movies WHERE title LIKE ? OR description LIKE ? OR category LIKE ? ORDER BY created_at DESC LIMIT 60",
+        "SELECT * FROM movies WHERE is_published = 1 AND (title LIKE ? OR description LIKE ? OR category LIKE ?) ORDER BY created_at DESC LIMIT 60",
     )
     .bind(&like)
     .bind(&like)
@@ -73,17 +104,39 @@ pub async fn update_movie(
     payload: &UpdateMoviePayload,
 ) -> Result<bool, sqlx::Error> {
     let res = sqlx::query(
-        "UPDATE movies SET title = ?, description = ?, poster = ?, category = ?, release_year = ? WHERE id = ?",
+        "UPDATE movies SET title = ?, description = ?, poster = ?, category = ?, release_year = ?, duration = COALESCE(?, duration), is_published = COALESCE(?, is_published) WHERE id = ?",
     )
-    .bind(&payload.title)
-    .bind(&payload.description)
-    .bind(&payload.poster)
-    .bind(&payload.category)
+    .bind(payload.title.trim())
+    .bind(payload.description.trim())
+    .bind(payload.poster.trim())
+    .bind(payload.category.trim())
     .bind(payload.release_year)
+    .bind(payload.duration)
+    .bind(payload.is_published)
     .bind(id)
     .execute(pool)
     .await?;
     Ok(res.rows_affected() > 0)
+}
+
+pub async fn set_movie_published(
+    pool: &MySqlPool,
+    id: i64,
+    published: bool,
+) -> Result<bool, sqlx::Error> {
+    let res = sqlx::query("UPDATE movies SET is_published = ? WHERE id = ?")
+        .bind(published)
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(res.rows_affected() > 0)
+}
+
+pub async fn approve_all_pending_movies(pool: &MySqlPool) -> Result<u64, sqlx::Error> {
+    let res = sqlx::query("UPDATE movies SET is_published = 1 WHERE is_published = 0")
+        .execute(pool)
+        .await?;
+    Ok(res.rows_affected())
 }
 
 pub async fn delete_movie(pool: &MySqlPool, id: i64) -> Result<bool, sqlx::Error> {

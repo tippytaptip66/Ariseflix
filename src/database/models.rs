@@ -21,6 +21,7 @@ pub struct Movie {
     pub duration: i32,
     pub width: i32,
     pub height: i32,
+    pub is_published: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -70,4 +71,24 @@ pub struct UpdateMoviePayload {
     pub poster: String,
     pub category: String,
     pub release_year: Option<i32>,
+    pub duration: Option<i32>,
+    pub is_published: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct UserAccount {
+    pub id: i64,
+    pub username: String,
+    #[serde(skip_serializing)]
+    pub password_hash: String,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct ChatMessage {
+    pub id: i64,
+    pub user_id: Option<i64>,
+    pub username: String,
+    pub message: String,
+    pub created_at: DateTime<Utc>,
 }

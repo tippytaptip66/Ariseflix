@@ -2,10 +2,11 @@ use axum::http::{HeaderMap, StatusCode};
 use sha2::{Digest, Sha256};
 
 pub const ADMIN_COOKIE: &str = "ariseflix_admin_session";
+pub const USER_COOKIE: &str = "ariseflix_user_session";
 
-pub fn sign_admin_token(username: &str, secret: &str) -> String {
+fn sign_token(prefix: &str, username: &str, secret: &str) -> String {
     let mut hasher = Sha256::new();
-    hasher.update(b"ariseflix-admin-v1:");
+    hasher.update(prefix.as_bytes());
     hasher.update(username.as_bytes());
     hasher.update(b":");
     hasher.update(secret.as_bytes());
@@ -13,14 +14,30 @@ pub fn sign_admin_token(username: &str, secret: &str) -> String {
     format!("{username}:{sig}")
 }
 
-pub fn verify_admin_token(token: &str, secret: &str) -> Option<String> {
+fn verify_token(prefix: &str, token: &str, secret: &str) -> Option<String> {
     let (user, _sig) = token.split_once(':')?;
-    let expected = sign_admin_token(user, secret);
+    let expected = sign_token(prefix, user, secret);
     if token == expected {
         Some(user.to_string())
     } else {
         None
     }
+}
+
+pub fn sign_admin_token(username: &str, secret: &str) -> String {
+    sign_token("ariseflix-admin-v1:", username, secret)
+}
+
+pub fn verify_admin_token(token: &str, secret: &str) -> Option<String> {
+    verify_token("ariseflix-admin-v1:", token, secret)
+}
+
+pub fn sign_user_token(username: &str, secret: &str) -> String {
+    sign_token("ariseflix-user-v1:", username, secret)
+}
+
+pub fn verify_user_token(token: &str, secret: &str) -> Option<String> {
+    verify_token("ariseflix-user-v1:", token, secret)
 }
 
 pub fn extract_cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
@@ -39,4 +56,13 @@ pub fn extract_cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str>
 pub fn require_admin(headers: &HeaderMap, secret: &str) -> Result<String, StatusCode> {
     let cookie = extract_cookie(headers, ADMIN_COOKIE).ok_or(StatusCode::UNAUTHORIZED)?;
     verify_admin_token(cookie, secret).ok_or(StatusCode::UNAUTHORIZED)
+}
+
+pub fn optional_user(headers: &HeaderMap, secret: &str) -> Option<String> {
+    let cookie = extract_cookie(headers, USER_COOKIE)?;
+    verify_user_token(cookie, secret)
+}
+
+pub fn require_user(headers: &HeaderMap, secret: &str) -> Result<String, StatusCode> {
+    optional_user(headers, secret).ok_or(StatusCode::UNAUTHORIZED)
 }

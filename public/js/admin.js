@@ -24,14 +24,14 @@ const syncBtn = document.getElementById('sync-btn');
 if (syncBtn) {
   syncBtn.addEventListener('click', async () => {
     const fb = document.getElementById('sync-feedback');
-    fb.textContent = 'Synchronizing catalog…';
+    fb.textContent = 'Synchronizing catalog… (New items stay Pending Approval until you publish them)';
     fb.classList.remove('hidden');
     syncBtn.disabled = true;
     try {
       const res = await fetch('/api/admin/telegram/sync', { method: 'POST' });
       if (res.ok) {
         const data = await res.json();
-        fb.textContent = `Sync complete: scanned ${data.report.messages_scanned} messages, added ${data.report.movies_added}, updated ${data.report.movies_updated}. Reloading…`;
+        fb.textContent = `Sync complete: scanned ${data.report.messages_scanned} messages, added ${data.report.movies_added} pending, updated ${data.report.movies_updated}. Reloading…`;
         setTimeout(() => window.location.reload(), 1200);
       } else {
         const txt = await res.text();
@@ -39,6 +39,29 @@ if (syncBtn) {
       }
     } finally {
       syncBtn.disabled = false;
+    }
+  });
+}
+
+const approveAllBtn = document.getElementById('approve-all-btn');
+if (approveAllBtn) {
+  approveAllBtn.addEventListener('click', async () => {
+    const res = await fetch('/api/admin/movies/approve-all', { method: 'POST' });
+    if (res.ok) window.location.reload();
+  });
+}
+
+const clearChatBtn = document.getElementById('clear-chat-btn');
+if (clearChatBtn) {
+  clearChatBtn.addEventListener('click', async () => {
+    if (!confirm('Clear all chat messages?')) return;
+    const res = await fetch('/api/admin/chat/clear', { method: 'POST' });
+    if (res.ok) {
+      const fb = document.getElementById('sync-feedback');
+      if (fb) {
+        fb.textContent = 'Chat history cleared.';
+        fb.classList.remove('hidden');
+      }
     }
   });
 }
@@ -65,6 +88,19 @@ if (addCatForm) {
   });
 }
 
+document.querySelectorAll('.toggle-publish-btn').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const id = btn.dataset.id;
+    const is_published = btn.dataset.next === 'true';
+    const res = await fetch(`/api/admin/movies/${id}/publish`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ is_published }),
+    });
+    if (res.ok) window.location.reload();
+  });
+});
+
 document.querySelectorAll('.save-movie-btn').forEach((btn) => {
   btn.addEventListener('click', async () => {
     const id = btn.dataset.id;
@@ -80,13 +116,15 @@ document.querySelectorAll('.save-movie-btn').forEach((btn) => {
         title,
         category,
         release_year,
-        poster: btn.dataset.poster || '/images/arise-banner.jpg',
-        description: btn.dataset.desc || '',
+        poster: row.dataset.poster || '/images/arise-banner.jpg',
+        description: row.dataset.description || '',
+        duration: row.dataset.duration ? Number.parseInt(row.dataset.duration, 10) : null,
+        is_published: row.dataset.published === 'true',
       }),
     });
     if (res.ok) {
       btn.textContent = 'Saved ✓';
-      setTimeout(() => (btn.textContent = 'Save'), 1500);
+      setTimeout(() => (btn.textContent = 'Quick Save'), 1500);
     }
   });
 });
@@ -98,3 +136,57 @@ document.querySelectorAll('.del-movie-btn').forEach((btn) => {
     if (res.ok) btn.closest('tr').remove();
   });
 });
+
+// Full Movie Editor Modal
+const modal = document.getElementById('edit-movie-modal');
+const closeModalBtn = document.getElementById('close-edit-modal');
+const cancelModalBtn = document.getElementById('cancel-edit-modal');
+const fullEditForm = document.getElementById('full-edit-movie-form');
+
+function closeEditModal() {
+  if (modal) modal.classList.add('hidden');
+}
+
+if (closeModalBtn) closeModalBtn.addEventListener('click', closeEditModal);
+if (cancelModalBtn) cancelModalBtn.addEventListener('click', closeEditModal);
+
+document.querySelectorAll('.open-edit-modal-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const row = btn.closest('tr');
+    document.getElementById('modal-movie-id').value = row.dataset.movieId;
+    document.getElementById('modal-movie-title').value = row.querySelector('.edit-title').value;
+    document.getElementById('modal-movie-description').value = row.dataset.description || '';
+    document.getElementById('modal-movie-category').value = row.querySelector('.edit-cat').value;
+    document.getElementById('modal-movie-year').value = row.querySelector('.edit-year').value || '';
+    document.getElementById('modal-movie-poster').value = row.dataset.poster || '/images/arise-banner.jpg';
+    document.getElementById('modal-movie-duration').value = row.dataset.duration || '0';
+    document.getElementById('modal-movie-published').checked = row.dataset.published === 'true';
+    modal.classList.remove('hidden');
+  });
+});
+
+if (fullEditForm) {
+  fullEditForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('modal-movie-id').value;
+    const yearRaw = document.getElementById('modal-movie-year').value;
+    const durRaw = document.getElementById('modal-movie-duration').value;
+    const payload = {
+      title: document.getElementById('modal-movie-title').value,
+      description: document.getElementById('modal-movie-description').value,
+      category: document.getElementById('modal-movie-category').value,
+      release_year: yearRaw ? Number.parseInt(yearRaw, 10) : null,
+      poster: document.getElementById('modal-movie-poster').value,
+      duration: durRaw ? Number.parseInt(durRaw, 10) : null,
+      is_published: document.getElementById('modal-movie-published').checked,
+    };
+    const res = await fetch(`/api/admin/movies/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      window.location.reload();
+    }
+  });
+}

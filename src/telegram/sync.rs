@@ -239,7 +239,7 @@ pub async fn sync_public_channel(
         } else if !caption.is_empty() {
             caption.to_string()
         } else {
-            format!("Streamed directly from Telegram public channel @{channel_username}")
+            "High-definition cloud feature ready to stream on AriseFlix.".to_string()
         };
 
         let existing: Option<(i64, String)> = sqlx::query_as(
@@ -251,13 +251,15 @@ pub async fn sync_public_channel(
         .map_err(|e| format!("DB lookup failed: {e}"))?;
 
         if let Some((movie_id, current_poster)) = existing {
-            let final_poster = poster_url.unwrap_or(current_poster);
+            // Preserve admin edits (title, description, category, release_year, is_published, custom poster)
+            let final_poster = if current_poster == "/images/arise-banner.jpg" {
+                poster_url.unwrap_or(current_poster)
+            } else {
+                current_poster
+            };
             sqlx::query(
-                "UPDATE movies SET title = ?, description = ?, release_year = ?, file_reference = ?, telegram_access_hash = ?, file_size = ?, mime_type = ?, duration = ?, width = ?, height = ?, poster = ? WHERE id = ?",
+                "UPDATE movies SET file_reference = ?, telegram_access_hash = ?, file_size = ?, mime_type = ?, duration = ?, width = ?, height = ?, poster = ? WHERE id = ?",
             )
-            .bind(&title)
-            .bind(&description)
-            .bind(release_year)
             .bind(&raw_doc.file_reference)
             .bind(raw_doc.access_hash)
             .bind(file_size)
@@ -273,8 +275,9 @@ pub async fn sync_public_channel(
             movies_updated += 1;
         } else {
             let final_poster = poster_url.unwrap_or_else(|| "/images/arise-banner.jpg".to_string());
+            // Newly synced movies are saved as pending approval (is_published = FALSE)
             sqlx::query(
-                "INSERT INTO movies (title, description, poster, category, release_year, telegram_channel_id, telegram_message_id, telegram_document_id, telegram_access_hash, file_reference, file_size, mime_type, duration, width, height) VALUES (?, ?, ?, 'Action', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO movies (title, description, poster, category, release_year, telegram_channel_id, telegram_message_id, telegram_document_id, telegram_access_hash, file_reference, file_size, mime_type, duration, width, height, is_published) VALUES (?, ?, ?, 'Action', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, FALSE)",
             )
             .bind(&title)
             .bind(&description)
