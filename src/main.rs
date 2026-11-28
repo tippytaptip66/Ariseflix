@@ -9,6 +9,7 @@ mod telegram;
 mod views_engine;
 
 use axum::{
+    extract::DefaultBodyLimit,
     routing::{get, post, put},
     Router,
 };
@@ -107,9 +108,14 @@ async fn main() {
         .route("/api/admin/movies/approve-all", post(routes::admin::api_admin_approve_all))
         .route("/api/admin/movies/:id/publish", post(routes::admin::api_admin_publish_movie))
         .route(
+            "/api/admin/movies/:id/poster",
+            post(routes::admin::api_admin_upload_poster).layer(DefaultBodyLimit::max(10 * 1024 * 1024)),
+        )
+        .route(
             "/api/admin/movies/:id",
             put(routes::admin::api_admin_update_movie).delete(routes::admin::api_admin_delete_movie),
         )
+        .route("/posters/:id", get(routes::movies::get_uploaded_poster))
         .route("/api/admin/categories", post(routes::admin::api_admin_add_category))
         .route("/api/admin/logs", get(routes::admin::api_admin_sync_logs))
         .route("/api/admin/chat/clear", post(routes::admin::api_admin_clear_chat))

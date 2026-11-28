@@ -4,6 +4,7 @@ use crate::middleware::auth::{
 use crate::services::movie_service;
 use crate::state::AppState;
 use crate::views_engine::render_ejs_file;
+use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{Html, IntoResponse, Json, Redirect, Response};
@@ -302,4 +303,31 @@ pub async fn api_list_categories(
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(Json(json!({ "categories": categories })))
+}
+
+pub async fn get_uploaded_poster(
+    Path(id): Path<i64>,
+    State(state): State<AppState>,
+) -> Result<Response, StatusCode> {
+    let row: Option<(String, Vec<u8>)> = sqlx::query_as(
+        "SELECT mime_type, image_data FROM movie_posters WHERE movie_id = ? LIMIT 1",
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let Some((mime_type, data)) = row else {
+        return Err(StatusCode::NOT_FOUND);
+    };
+
+    let mut res = Response::new(Body::from(data));
+    if let Ok(ct) = HeaderValue::from_str(&mime_type) {
+        res.headers_mut().insert(header::CONTENT_TYPE, ct);
+    }
+    res.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("public, max-age=86400"),
+    );
+    Ok(res)
 }

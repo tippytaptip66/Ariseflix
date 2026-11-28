@@ -165,11 +165,58 @@ document.querySelectorAll('.open-edit-modal-btn').forEach((btn) => {
     document.getElementById('modal-movie-category').value = row.querySelector('.edit-cat').value;
     document.getElementById('modal-movie-year').value = row.querySelector('.edit-year').value || '';
     document.getElementById('modal-movie-poster').value = row.dataset.poster || '/images/arise-banner.jpg';
+    const preview = document.getElementById('modal-poster-preview');
+    if (preview) preview.src = row.dataset.poster || '/images/arise-banner.jpg';
+    const statusEl = document.getElementById('modal-poster-status');
+    if (statusEl) statusEl.textContent = 'JPG, PNG, or WebP (max 10 MB)';
     document.getElementById('modal-movie-duration').value = row.dataset.duration || '0';
     document.getElementById('modal-movie-published').checked = row.dataset.published === 'true';
     modal.classList.remove('hidden');
   });
 });
+
+const posterUrlInput = document.getElementById('modal-movie-poster');
+const posterPreview = document.getElementById('modal-poster-preview');
+const posterFileInput = document.getElementById('modal-poster-file');
+const posterStatus = document.getElementById('modal-poster-status');
+
+if (posterUrlInput && posterPreview) {
+  posterUrlInput.addEventListener('input', () => {
+    posterPreview.src = posterUrlInput.value || '/images/arise-banner.jpg';
+  });
+}
+
+if (posterFileInput) {
+  posterFileInput.addEventListener('change', async () => {
+    const file = posterFileInput.files && posterFileInput.files[0];
+    const movieId = document.getElementById('modal-movie-id').value;
+    if (!file || !movieId) return;
+
+    if (posterStatus) posterStatus.textContent = 'Uploading photo...';
+    try {
+      const res = await fetch(`/api/admin/movies/${movieId}/poster`, {
+        method: 'POST',
+        headers: { 'Content-Type': file.type || 'image/jpeg' },
+        body: file,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (posterUrlInput) posterUrlInput.value = data.poster;
+        if (posterPreview) posterPreview.src = data.poster;
+        const row = document.querySelector(`tr[data-movie-id="${movieId}"]`);
+        if (row) row.dataset.poster = data.poster;
+        if (posterStatus) posterStatus.textContent = 'Poster uploaded and saved';
+      } else {
+        const msg = await res.text();
+        if (posterStatus) posterStatus.textContent = msg || 'Upload failed';
+      }
+    } catch {
+      if (posterStatus) posterStatus.textContent = 'Upload failed';
+    } finally {
+      posterFileInput.value = '';
+    }
+  });
+}
 
 if (fullEditForm) {
   fullEditForm.addEventListener('submit', async (e) => {

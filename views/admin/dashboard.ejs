@@ -201,17 +201,28 @@
         </label>
       </div>
 
-      <div class="modal-grid-2">
-        <label class="modal-label">
-          <span>Poster Image URL</span>
-          <input id="modal-movie-poster" class="nflx-input-field" type="text" required />
-        </label>
-
-        <label class="modal-label">
-          <span>Duration (seconds)</span>
-          <input id="modal-movie-duration" class="nflx-input-field" type="number" min="0" />
-        </label>
+      <div class="modal-poster-row">
+        <img id="modal-poster-preview" class="modal-poster-preview" src="/images/arise-banner.jpg" alt="Poster preview" />
+        <div class="modal-poster-controls">
+          <label class="modal-label">
+            <span>Poster Image URL</span>
+            <input id="modal-movie-poster" class="nflx-input-field" type="text" required />
+          </label>
+          <div class="modal-upload-wrap">
+            <label for="modal-poster-file" class="nflx-btn-info btn-icon party-btn-sm" style="cursor:pointer">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>Upload Photo Poster</span>
+            </label>
+            <input id="modal-poster-file" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+            <span id="modal-poster-status" class="muted" style="font-size:12px">JPG, PNG, or WebP (max 10 MB)</span>
+          </div>
+        </div>
       </div>
+
+      <label class="modal-label">
+        <span>Duration (seconds)</span>
+        <input id="modal-movie-duration" class="nflx-input-field" type="number" min="0" />
+      </label>
 
       <label class="modal-checkbox">
         <input id="modal-movie-published" type="checkbox" />

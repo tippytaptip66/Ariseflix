@@ -4,6 +4,7 @@ use crate::services::{movie_service, telegram_service};
 use crate::state::AppState;
 use crate::views_engine::render_ejs_file;
 use argon2::{Argon2, PasswordHash, PasswordVerifier};
+use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{Html, IntoResponse, Json, Redirect, Response};
@@ -190,6 +191,69 @@ pub async fn api_admin_clear_chat(
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(Json(json!({ "ok": true })))
+}
+
+pub async fn api_admin_upload_poster(
+    Path(id): Path<i64>,
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    require_admin(&headers, &state.config.session_secret)
+        .map_err(|s| (s, "Unauthorized".to_string()))?;
+
+    if body.is_empty() || body.len() > 10 * 1024 * 1024 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Poster image must be between 1 byte and 10 MB.".to_string(),
+        ));
+    }
+
+    let content_type = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("image/jpeg")
+        .split(';')
+        .next()
+        .unwrap_or("image/jpeg")
+        .trim()
+        .to_string();
+
+    if !content_type.starts_with("image/") {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Only image files (JPG, PNG, WebP) are supported.".to_string(),
+        ));
+    }
+
+    sqlx::query(
+        "INSERT INTO movie_posters (movie_id, mime_type, image_data) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE mime_type = VALUES(mime_type), image_data = VALUES(image_data)",
+    )
+    .bind(id)
+    .bind(&content_type)
+    .bind(body.as_ref())
+    .execute(&state.db)
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+
+    let ver = chrono::Utc::now().timestamp();
+    let poster_url = format!("/posters/{id}?v={ver}");
+
+    let res = sqlx::query("UPDATE movies SET poster = ? WHERE id = ?")
+        .bind(&poster_url)
+        .bind(id)
+        .execute(&state.db)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+
+    if res.rows_affected() == 0 {
+        return Err((StatusCode::NOT_FOUND, "Movie not found.".to_string()));
+    }
+
+    Ok(Json(json!({
+        "ok": true,
+        "poster": poster_url,
+    })))
 }
 
 pub async fn api_admin_update_movie(
