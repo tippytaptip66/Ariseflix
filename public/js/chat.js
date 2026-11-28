@@ -28,36 +28,35 @@
 
   function renderMessages(list) {
     if (!messagesBox) return;
-    countEl.textContent = String(list.length);
+    if (countEl) countEl.textContent = String(list.length);
     if (!list.length) {
-      messagesBox.innerHTML = '<p class="muted" style="margin:auto;text-align:center">No messages yet. Say hello!</p>';
+      messagesBox.innerHTML = '<p class="muted" style="margin:auto;text-align:center;font-size:12px">No messages yet.</p>';
       return;
     }
 
     messagesBox.innerHTML = '';
     list.forEach((m) => {
       const item = document.createElement('div');
-      item.className = 'chat-bubble';
+      item.className = 'watch-chat-msg';
 
-      const meta = document.createElement('div');
-      meta.className = 'chat-bubble-meta';
-
-      const userSpan = document.createElement('strong');
-      userSpan.className = 'chat-bubble-user';
+      const userSpan = document.createElement('span');
+      userSpan.className = 'watch-chat-msg-user';
       userSpan.textContent = m.username;
 
       const timeSpan = document.createElement('span');
-      timeSpan.className = 'chat-bubble-time';
+      timeSpan.className = 'watch-chat-msg-time';
       timeSpan.textContent = formatTime(m.created_at);
 
-      meta.appendChild(userSpan);
-      meta.appendChild(timeSpan);
+      const head = document.createElement('div');
+      head.className = 'watch-chat-msg-head';
+      head.appendChild(userSpan);
+      head.appendChild(timeSpan);
 
       const body = document.createElement('div');
-      body.className = 'chat-bubble-text';
+      body.className = 'watch-chat-msg-text';
       body.textContent = m.message;
 
-      item.appendChild(meta);
+      item.appendChild(head);
       item.appendChild(body);
       messagesBox.appendChild(item);
     });
@@ -77,25 +76,39 @@
 
   function setSignedInUI(username) {
     if (username) {
-      sendForm.classList.remove('hidden');
-      authPanel.classList.add('hidden');
-      userBar.innerHTML = '';
-      const pill = document.createElement('span');
-      pill.className = 'chat-user-pill';
-      pill.innerHTML = 'Signed in as <strong></strong>';
-      pill.querySelector('strong').textContent = username;
-      const btn = document.createElement('button');
-      btn.id = 'chat-logout-btn';
-      btn.className = 'nflx-btn-info';
-      btn.type = 'button';
-      btn.textContent = 'Sign Out';
-      btn.addEventListener('click', handleLogout);
-      userBar.appendChild(pill);
-      userBar.appendChild(btn);
+      if (sendForm) sendForm.classList.remove('hidden');
+      if (authPanel) authPanel.classList.add('hidden');
+      if (userBar) {
+        userBar.innerHTML = '';
+        const nameEl = document.createElement('span');
+        nameEl.className = 'watch-chat-username';
+        nameEl.textContent = username;
+        const btn = document.createElement('button');
+        btn.id = 'chat-logout-btn';
+        btn.className = 'watch-chat-logout';
+        btn.type = 'button';
+        btn.textContent = 'Sign out';
+        btn.addEventListener('click', handleLogout);
+        userBar.appendChild(nameEl);
+        userBar.appendChild(btn);
+      }
     } else {
-      sendForm.classList.add('hidden');
-      authPanel.classList.remove('hidden');
-      userBar.innerHTML = '<span class="chat-user-pill muted">Viewing as Guest</span>';
+      if (sendForm) sendForm.classList.add('hidden');
+      if (authPanel) authPanel.classList.remove('hidden');
+      if (userBar) {
+        userBar.innerHTML = '<span class="muted" style="font-size:12px">Guest</span>';
+      }
+    }
+  }
+
+  async function checkSession() {
+    try {
+      const res = await fetch('/api/chat/me');
+      if (!res.ok) return;
+      const data = await res.json();
+      setSignedInUI(data.authenticated ? data.username : null);
+    } catch {
+      // ignore
     }
   }
 
@@ -104,34 +117,29 @@
     setSignedInUI(null);
   }
 
-  const existingLogout = document.getElementById('chat-logout-btn');
-  if (existingLogout) {
-    existingLogout.addEventListener('click', handleLogout);
-  }
-
   if (tabSignin && tabRegister) {
     tabSignin.addEventListener('click', () => {
       authMode = 'login';
       tabSignin.classList.add('active');
       tabRegister.classList.remove('active');
-      authSubmit.textContent = 'Sign In';
-      authHint.textContent = 'Sign in with your credentials to post in the live chat from any network.';
-      authError.classList.add('hidden');
+      if (authSubmit) authSubmit.textContent = 'Sign In';
+      if (authHint) authHint.textContent = 'Sign in to chat while watching.';
+      if (authError) authError.classList.add('hidden');
     });
     tabRegister.addEventListener('click', () => {
       authMode = 'register';
       tabRegister.classList.add('active');
       tabSignin.classList.remove('active');
-      authSubmit.textContent = 'Create Account & Sign In';
-      authHint.textContent = 'Create a username & password you can use on any network.';
-      authError.classList.add('hidden');
+      if (authSubmit) authSubmit.textContent = 'Create Account';
+      if (authHint) authHint.textContent = 'Create credentials to chat from any network.';
+      if (authError) authError.classList.add('hidden');
     });
   }
 
   if (authForm) {
     authForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      authError.classList.add('hidden');
+      if (authError) authError.classList.add('hidden');
       const username = document.getElementById('chat-auth-username').value;
       const password = document.getElementById('chat-auth-password').value;
       const url = authMode === 'register' ? '/api/chat/register' : '/api/chat/login';
@@ -147,8 +155,10 @@
         loadMessages();
       } else {
         const msg = await res.text();
-        authError.textContent = msg || 'Authentication failed.';
-        authError.classList.remove('hidden');
+        if (authError) {
+          authError.textContent = msg || 'Authentication failed.';
+          authError.classList.remove('hidden');
+        }
       }
     });
   }
@@ -156,7 +166,7 @@
   if (sendForm) {
     sendForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      sendError.classList.add('hidden');
+      if (sendError) sendError.classList.add('hidden');
       const text = chatInput.value.trim();
       if (!text) return;
       const res = await fetch('/api/chat/messages', {
@@ -170,8 +180,10 @@
         renderMessages(data.messages || []);
       } else {
         const msg = await res.text();
-        sendError.textContent = msg || 'Failed to send message.';
-        sendError.classList.remove('hidden');
+        if (sendError) {
+          sendError.textContent = msg || 'Failed to send.';
+          sendError.classList.remove('hidden');
+        }
         if (res.status === 401) {
           setSignedInUI(null);
         }
@@ -183,6 +195,7 @@
     refreshBtn.addEventListener('click', loadMessages);
   }
 
+  checkSession();
   loadMessages();
   setInterval(loadMessages, 3000);
 })();

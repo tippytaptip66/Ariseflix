@@ -10,13 +10,79 @@
     <span class="maturity-pill"><%= movie.mime_type %></span>
   </div>
 
-  <div class="nflx-player-box">
-    <video id="arise-player" controls autoplay playsinline preload="metadata" src="/stream/<%= movie.id %>"></video>
-  </div>
+  <div class="watch-layout">
+    <div class="watch-main-col">
+      <div class="nflx-player-box">
+        <video id="arise-player" controls autoplay playsinline preload="metadata" src="/stream/<%= movie.id %>"></video>
+      </div>
 
-  <div class="nflx-watch-desc">
-    <p><%= movie.description %></p>
+      <div class="nflx-watch-desc">
+        <p><%= movie.description %></p>
+      </div>
+    </div>
+
+    <!-- Minimalist Right-Side Watch Chat -->
+    <aside class="watch-chat-sidebar" aria-label="Live Chat">
+      <div class="watch-chat-head">
+        <span class="watch-chat-title">Chat <small class="muted">(<span id="chat-count">0</span>/10)</small></span>
+        <div id="chat-user-bar" class="watch-chat-user">
+          <span class="muted" style="font-size:12px">Guest</span>
+        </div>
+      </div>
+
+      <div id="chat-messages" class="watch-chat-messages" aria-live="polite">
+        <p class="muted" style="font-size:12px;margin:auto">Loading…</p>
+      </div>
+
+      <!-- Compose (visible when signed in) -->
+      <form id="chat-send-form" class="watch-chat-compose hidden">
+        <input
+          id="chat-input"
+          class="watch-chat-input"
+          type="text"
+          maxlength="500"
+          placeholder="Say something…"
+          required
+        />
+        <button type="submit" class="watch-chat-send" aria-label="Send">→</button>
+      </form>
+      <p id="chat-send-error" class="error-text hidden" style="font-size:12px;margin-top:6px"></p>
+
+      <!-- Minimal Auth (visible when guest) -->
+      <div id="chat-auth-panel" class="watch-chat-auth">
+        <div class="watch-chat-tabs">
+          <button id="tab-signin" class="watch-chat-tab active" type="button">Sign In</button>
+          <button id="tab-register" class="watch-chat-tab" type="button">Create</button>
+        </div>
+        <p id="chat-auth-hint" class="muted" style="font-size:11.5px;margin-bottom:8px">
+          Sign in to chat while watching.
+        </p>
+        <form id="chat-auth-form" class="watch-chat-auth-form">
+          <input
+            id="chat-auth-username"
+            class="watch-chat-input"
+            type="text"
+            minlength="3"
+            maxlength="32"
+            placeholder="Username"
+            required
+          />
+          <input
+            id="chat-auth-password"
+            class="watch-chat-input"
+            type="password"
+            minlength="4"
+            maxlength="128"
+            placeholder="Password"
+            required
+          />
+          <p id="chat-auth-error" class="error-text hidden" style="font-size:11.5px"></p>
+          <button id="chat-auth-submit" type="submit" class="watch-chat-submit">Sign In</button>
+        </form>
+      </div>
+    </aside>
   </div>
 </main>
 
+<script src="/js/chat.js"></script>
 <%- include('partials/footer') %>
