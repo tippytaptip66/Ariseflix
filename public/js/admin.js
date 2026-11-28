@@ -24,7 +24,7 @@ const syncBtn = document.getElementById('sync-btn');
 if (syncBtn) {
   syncBtn.addEventListener('click', async () => {
     const fb = document.getElementById('sync-feedback');
-    fb.textContent = 'Synchronizing public Telegram channel…';
+    fb.textContent = 'Synchronizing catalog…';
     fb.classList.remove('hidden');
     syncBtn.disabled = true;
     try {
