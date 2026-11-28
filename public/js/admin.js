@@ -123,8 +123,14 @@ document.querySelectorAll('.save-movie-btn').forEach((btn) => {
       }),
     });
     if (res.ok) {
-      btn.textContent = 'Saved ✓';
-      setTimeout(() => (btn.textContent = 'Quick Save'), 1500);
+      const label = btn.querySelector('span');
+      if (label) {
+        label.textContent = 'Saved';
+        setTimeout(() => (label.textContent = 'Quick Save'), 1500);
+      } else {
+        btn.textContent = 'Saved';
+        setTimeout(() => (btn.textContent = 'Quick Save'), 1500);
+      }
     }
   });
 });

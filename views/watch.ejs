@@ -2,7 +2,10 @@
 
 <main class="nflx-main nflx-watch-page">
   <div class="nflx-watch-bar">
-    <a href="/movies/<%= movie.id %>" class="nflx-btn-info">← Back to Details</a>
+    <a href="/movies/<%= movie.id %>" class="nflx-btn-info">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+      <span>Back to Details</span>
+    </a>
     <div class="nflx-watch-title">
       <span class="n-badge">A</span>
       <h2><%= movie.title %></h2>
@@ -24,7 +27,11 @@
     <!-- Minimalist Right-Side Watch Chat -->
     <aside class="watch-chat-sidebar" aria-label="Live Chat">
       <div class="watch-chat-head">
-        <span class="watch-chat-title">Chat <small class="muted">(<span id="chat-count">0</span>/10)</small></span>
+        <span class="watch-chat-title">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Chat</span>
+          <small class="muted">(<span id="chat-count">0</span>/10)</small>
+        </span>
         <div id="chat-user-bar" class="watch-chat-user">
           <span class="muted" style="font-size:12px">Guest</span>
         </div>
@@ -44,7 +51,9 @@
           placeholder="Say something…"
           required
         />
-        <button type="submit" class="watch-chat-send" aria-label="Send">→</button>
+        <button type="submit" class="watch-chat-send" aria-label="Send message">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
       </form>
       <p id="chat-send-error" class="error-text hidden" style="font-size:12px;margin-top:6px"></p>
 

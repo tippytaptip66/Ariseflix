@@ -60,7 +60,17 @@ async function runCatalogSearch(query) {
   const res = await fetch(`/api/movies/search?q=${q}`);
   if (!res.ok) return;
   const data = await res.json();
-  moviesGrid.innerHTML = (data.movies || [])
+  const movies = data.movies || [];
+  if (!movies.length) {
+    moviesGrid.innerHTML = `
+      <div class="empty-catalog-state">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <p>No published movies match your search.</p>
+        <button type="button" class="nflx-btn-info" onclick="document.getElementById('movie-search-input').value='';document.getElementById('movie-search-input').dispatchEvent(new Event('input'))">Reset Search</button>
+      </div>`;
+    return;
+  }
+  moviesGrid.innerHTML = movies
     .map(
       (m) => `
       <a href="/movies/${m.id}" class="nflx-card-16x9 grid-card">
