@@ -42,7 +42,7 @@ pub async fn page_admin_dashboard(
     let (total_movies, total_views) = movie_service::get_stats(&state.db)
         .await
         .unwrap_or((0, 0));
-    let movies = movie_service::list_movies(&state.db, None, 200, 0, false)
+    let movies = movie_service::list_movies(&state.db, None, 1000, 0, false)
         .await
         .unwrap_or_default();
     let published_count = movies.iter().filter(|m| m.is_published).count();
@@ -137,7 +137,7 @@ pub async fn api_admin_list_movies(
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
     require_admin(&headers, &state.config.session_secret)?;
-    let movies = movie_service::list_movies(&state.db, None, 200, 0, false)
+    let movies = movie_service::list_movies(&state.db, None, 1000, 0, false)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let (total_movies, total_views) = movie_service::get_stats(&state.db)

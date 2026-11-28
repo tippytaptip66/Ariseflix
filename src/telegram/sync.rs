@@ -125,7 +125,7 @@ pub async fn sync_public_channel(
         .await
         .map_err(|e| format!("Failed resolving peer ref: {e}"))?
         .ok_or_else(|| "Channel peer reference unavailable".to_string())?;
-    let mut iter = client.iter_messages(peer_ref).limit(200);
+    let mut iter = client.iter_messages(peer_ref).limit(2000);
 
     let mut fetched = Vec::new();
     while let Some(msg) = iter
@@ -172,13 +172,33 @@ pub async fn sync_public_channel(
             continue;
         };
 
+        let existing: Option<(i64, String)> = sqlx::query_as(
+            "SELECT id, poster FROM movies WHERE telegram_document_id = ? LIMIT 1",
+        )
+        .bind(raw_doc.id)
+        .fetch_optional(pool)
+        .await
+        .map_err(|e| format!("DB lookup failed: {e}"))?;
+
+        let has_saved_poster = existing.as_ref().is_some_and(|(_, p)| {
+            p.starts_with("/posters/")
+                || (p != "/images/arise-banner.jpg"
+                    && p.starts_with("/images/posters/")
+                    && Path::new("public").join(p.trim_start_matches('/')).exists())
+        });
+
         // Prefer the picture uploaded right after the movie (i + 1),
         // then unclaimed picture right before (i - 1), then the video's embedded Telegram thumb.
         let mut poster_url: Option<String> = None;
         let mut paired_text = String::new();
 
         if i + 1 < fetched.len() && !claimed_photo_indices.contains(&(i + 1)) {
-            if let Some(url) = try_save_poster_from_message(client, &fetched[i + 1], raw_doc.id).await {
+            if has_saved_poster {
+                let adj = &fetched[i + 1];
+                if adj.media().is_some_and(|m| matches!(m, Media::Photo(_) | Media::Document(_))) {
+                    claimed_photo_indices.insert(i + 1);
+                }
+            } else if let Some(url) = try_save_poster_from_message(client, &fetched[i + 1], raw_doc.id).await {
                 claimed_photo_indices.insert(i + 1);
                 poster_url = Some(url);
                 let cap = fetched[i + 1].text().trim();
@@ -202,7 +222,7 @@ pub async fn sync_public_channel(
                 }
             }
         }
-        if poster_url.is_none() && i > 0 && !claimed_photo_indices.contains(&(i - 1)) {
+        if !has_saved_poster && poster_url.is_none() && i > 0 && !claimed_photo_indices.contains(&(i - 1)) {
             if let Some(url) = try_save_poster_from_message(client, &fetched[i - 1], raw_doc.id).await {
                 claimed_photo_indices.insert(i - 1);
                 poster_url = Some(url);
@@ -211,7 +231,7 @@ pub async fn sync_public_channel(
                 }
             }
         }
-        if poster_url.is_none() {
+        if !has_saved_poster && poster_url.is_none() {
             if let Some(thumb) = doc.thumbs().into_iter().max_by_key(|t| t.size()) {
                 let fs_path = Path::new("public/images/posters").join(format!("movie_{}.jpg", raw_doc.id));
                 if download_small_image(client, &thumb, &fs_path).await.is_ok() {
@@ -241,14 +261,6 @@ pub async fn sync_public_channel(
         } else {
             "High-definition cloud feature ready to stream on AriseFlix.".to_string()
         };
-
-        let existing: Option<(i64, String)> = sqlx::query_as(
-            "SELECT id, poster FROM movies WHERE telegram_document_id = ? LIMIT 1",
-        )
-        .bind(raw_doc.id)
-        .fetch_optional(pool)
-        .await
-        .map_err(|e| format!("DB lookup failed: {e}"))?;
 
         if let Some((movie_id, current_poster)) = existing {
             // Preserve admin edits (title, description, category, release_year, is_published, custom poster)

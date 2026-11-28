@@ -68,7 +68,7 @@ pub async fn get_published_movie_by_id(pool: &MySqlPool, id: i64) -> Result<Opti
 pub async fn search_movies(pool: &MySqlPool, q: &str) -> Result<Vec<Movie>, sqlx::Error> {
     let like = format!("%{}%", q.trim());
     sqlx::query_as::<_, Movie>(
-        "SELECT * FROM movies WHERE is_published = 1 AND (title LIKE ? OR description LIKE ? OR category LIKE ?) ORDER BY created_at DESC LIMIT 60",
+        "SELECT * FROM movies WHERE is_published = 1 AND (title LIKE ? OR description LIKE ? OR category LIKE ?) ORDER BY created_at DESC LIMIT 500",
     )
     .bind(&like)
     .bind(&like)

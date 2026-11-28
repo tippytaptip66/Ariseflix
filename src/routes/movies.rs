@@ -74,7 +74,7 @@ pub async fn page_home(
         return Ok(gate_redirect("/"));
     }
 
-    let movies = movie_service::list_movies(&state.db, None, 24, 0, true)
+    let movies = movie_service::list_movies(&state.db, None, 48, 0, true)
         .await
         .unwrap_or_default();
     let categories = movie_service::list_categories(&state.db)
@@ -107,7 +107,7 @@ pub async fn page_movies(
     let movies = movie_service::list_movies(
         &state.db,
         params.category.as_deref(),
-        params.limit.unwrap_or(60),
+        params.limit.unwrap_or(1000),
         params.offset.unwrap_or(0),
         true,
     )
@@ -325,7 +325,7 @@ pub async fn api_list_movies(
     let movies = movie_service::list_movies(
         &state.db,
         params.category.as_deref(),
-        params.limit.unwrap_or(50).min(200),
+        params.limit.unwrap_or(200).min(1000),
         params.offset.unwrap_or(0).max(0),
         true,
     )
