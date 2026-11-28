@@ -11,6 +11,8 @@ use tokio::sync::RwLock;
 const HLS_BASE_DIR: &str = "/tmp/ariseflix_hls";
 const SESSION_TTL_SECS: u64 = 90;
 const MAX_ACTIVE_SESSIONS: usize = 3;
+const BUFFER_HIGH_WATER_SEGS: i64 = 18;
+const BUFFER_LOW_WATER_SEGS: i64 = 10;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MediaProbeInfo {
@@ -48,6 +50,7 @@ pub struct HlsSession {
     pub dir: PathBuf,
     pub child: Option<Child>,
     pub last_accessed: Instant,
+    pub highest_served_seg: i64,
     pub status: HlsStatusState,
     pub detail: String,
     pub duration: f64,
@@ -102,9 +105,9 @@ impl HlsManager {
             "-show_format",
             "-show_streams",
             "-probesize",
-            "5000000",
+            "1500000",
             "-analyzeduration",
-            "5000000",
+            "1500000",
             &input_url,
         ])
         .stdout(Stdio::piped())
@@ -115,7 +118,7 @@ impl HlsManager {
             .spawn()
             .map_err(|e| format!("Failed to start ffprobe: {e}"))?;
 
-        let out = tokio::time::timeout(Duration::from_secs(30), child.wait_with_output())
+        let out = tokio::time::timeout(Duration::from_secs(25), child.wait_with_output())
             .await
             .map_err(|_| "Timed out reading media metadata (ffprobe)".to_string())?
             .map_err(|e| format!("ffprobe execution failed: {e}"))?;
@@ -244,6 +247,7 @@ impl HlsManager {
             dir: dir.clone(),
             child: None,
             last_accessed: Instant::now(),
+            highest_served_seg: -1,
             status: HlsStatusState::Starting,
             detail: "Inspecting video format…".to_string(),
             duration: 0.0,
@@ -301,7 +305,6 @@ impl HlsManager {
             }
         };
 
-        // Stop if session was cancelled while probing
         if !self.sessions.read().await.contains_key(&session_id) {
             let _ = fs::remove_dir_all(&dir).await;
             return;
@@ -314,14 +317,26 @@ impl HlsManager {
         let is_fmp4 = copy_hevc;
         let copy_audio = matches!(probe.audio_codec.as_str(), "aac" | "mp3");
 
+        // Run ffmpeg at full download speed (no -re sleep) with HTTP reconnects;
+        // the buffer pacer below pauses/resumes ffmpeg via SIGSTOP/SIGCONT so it stays
+        // 30-54s ahead without ever starving playback or filling disk.
         let mut args: Vec<String> = vec![
             "-y".into(),
             "-hide_banner".into(),
             "-loglevel".into(),
             "warning".into(),
-            "-re".into(),
+            "-reconnect".into(),
+            "1".into(),
+            "-reconnect_streamed".into(),
+            "1".into(),
+            "-reconnect_delay_max".into(),
+            "2".into(),
             "-rw_timeout".into(),
             "20000000".into(),
+            "-probesize".into(),
+            "1500000".into(),
+            "-analyzeduration".into(),
+            "1500000".into(),
         ];
 
         if start_sec > 0 {
@@ -352,7 +367,7 @@ impl HlsManager {
             mode = "HEVC Remux + AAC Audio".into();
             args.extend(["-c:v".into(), "copy".into(), "-tag:v".into(), "hvc1".into()]);
         } else {
-            mode = "Mobile H.264 Transcode".into();
+            mode = "Mobile Fast H.264".into();
             args.extend([
                 "-c:v".into(),
                 "libx264".into(),
@@ -361,13 +376,13 @@ impl HlsManager {
                 "-tune".into(),
                 "zerolatency".into(),
                 "-crf".into(),
-                "26".into(),
+                "27".into(),
                 "-pix_fmt".into(),
                 "yuv420p".into(),
                 "-vf".into(),
-                "scale='min(720,iw)':-2".into(),
+                "scale='min(640,iw)':-2".into(),
                 "-g".into(),
-                "48".into(),
+                "72".into(),
                 "-sc_threshold".into(),
                 "0".into(),
                 "-threads".into(),
@@ -384,7 +399,7 @@ impl HlsManager {
                 "-ac".into(),
                 "2".into(),
                 "-b:a".into(),
-                "160k".into(),
+                "128k".into(),
             ]);
         }
 
@@ -395,9 +410,9 @@ impl HlsManager {
             "-f".into(),
             "hls".into(),
             "-hls_time".into(),
-            "2".into(),
+            "3".into(),
             "-hls_list_size".into(),
-            "45".into(),
+            "40".into(),
             "-hls_flags".into(),
             "delete_segments+temp_file".into(),
         ]);
@@ -460,6 +475,8 @@ impl HlsManager {
             }
         };
 
+        let pid_opt = child.id();
+
         let start_wait = Instant::now();
         let mut ready = false;
         while start_wait.elapsed() < Duration::from_secs(45) {
@@ -481,11 +498,8 @@ impl HlsManager {
                     .collect::<Vec<_>>()
                     .join(" | ");
                 let _ = kill_and_remove_dir(None, &dir).await;
-                self.set_session_error(
-                    &session_id,
-                    format!("ffmpeg exited ({status}): {tail}"),
-                )
-                .await;
+                self.set_session_error(&session_id, format!("ffmpeg exited ({status}): {tail}"))
+                    .await;
                 return;
             }
             if let Ok(m3u8) = fs::read_to_string(&playlist_path).await {
@@ -494,7 +508,7 @@ impl HlsManager {
                     break;
                 }
             }
-            tokio::time::sleep(Duration::from_millis(250)).await;
+            tokio::time::sleep(Duration::from_millis(150)).await;
         }
 
         if !ready {
@@ -510,15 +524,65 @@ impl HlsManager {
             return;
         }
 
-        let mut map = self.sessions.write().await;
-        if let Some(sess) = map.get_mut(&session_id) {
-            sess.child = Some(child);
-            sess.status = HlsStatusState::Ready;
-            sess.detail = format!("Ready ({mode})");
-            sess.last_accessed = Instant::now();
-        } else {
-            drop(map);
-            kill_and_remove_dir(Some(child), &dir).await;
+        {
+            let mut map = self.sessions.write().await;
+            if let Some(sess) = map.get_mut(&session_id) {
+                sess.child = Some(child);
+                sess.status = HlsStatusState::Ready;
+                sess.detail = format!("Ready ({mode})");
+                sess.last_accessed = Instant::now();
+            } else {
+                drop(map);
+                kill_and_remove_dir(Some(child), &dir).await;
+                return;
+            }
+        }
+
+        // Background pacer & idle reaper: keep ffmpeg ~30-54s ahead without stalling or filling /tmp
+        self.pace_and_reap_loop(&session_id, &dir, pid_opt).await;
+    }
+
+    async fn pace_and_reap_loop(&self, session_id: &str, dir: &Path, pid_opt: Option<u32>) {
+        let mut paused = false;
+        loop {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+
+            let (expired, served_seg, child_exited) = {
+                let mut map = self.sessions.write().await;
+                let Some(sess) = map.get_mut(session_id) else {
+                    break;
+                };
+                let idle = Instant::now().duration_since(sess.last_accessed).as_secs() > SESSION_TTL_SECS;
+                let exited = sess
+                    .child
+                    .as_mut()
+                    .and_then(|c| c.try_wait().ok())
+                    .flatten()
+                    .is_some();
+                (idle, sess.highest_served_seg, exited)
+            };
+
+            if expired {
+                self.stop_session(session_id).await;
+                break;
+            }
+            if child_exited {
+                break;
+            }
+
+            if let Some(pid) = pid_opt {
+                if let Some(written) = highest_written_segment(dir).await {
+                    let baseline = served_seg.max(0);
+                    let ahead = written - baseline;
+                    if ahead >= BUFFER_HIGH_WATER_SEGS && !paused {
+                        send_unix_signal(pid, "-STOP").await;
+                        paused = true;
+                    } else if ahead <= BUFFER_LOW_WATER_SEGS && paused {
+                        send_unix_signal(pid, "-CONT").await;
+                        paused = false;
+                    }
+                }
+            }
         }
     }
 
@@ -557,6 +621,7 @@ impl HlsManager {
             return None;
         };
 
+        let seg_num = parse_seg_number(filename);
         let dir = {
             let mut map = self.sessions.write().await;
             let sess = map.get_mut(session_id)?;
@@ -564,6 +629,11 @@ impl HlsManager {
                 return None;
             }
             sess.last_accessed = Instant::now();
+            if let Some(n) = seg_num {
+                if n > sess.highest_served_seg {
+                    sess.highest_served_seg = n;
+                }
+            }
             sess.dir.clone()
         };
 
@@ -572,6 +642,38 @@ impl HlsManager {
         Some((bytes, content_type))
     }
 }
+
+fn parse_seg_number(filename: &str) -> Option<i64> {
+    let rest = filename.strip_prefix("seg_")?;
+    let digits = rest.split('.').next()?;
+    digits.parse::<i64>().ok()
+}
+
+async fn highest_written_segment(dir: &Path) -> Option<i64> {
+    let mut rd = fs::read_dir(dir).await.ok()?;
+    let mut max_num: Option<i64> = None;
+    while let Ok(Some(entry)) = rd.next_entry().await {
+        if let Some(name) = entry.file_name().to_str() {
+            if let Some(n) = parse_seg_number(name) {
+                max_num = Some(max_num.map_or(n, |m| m.max(n)));
+            }
+        }
+    }
+    max_num
+}
+
+#[cfg(unix)]
+async fn send_unix_signal(pid: u32, sig: &str) {
+    let _ = Command::new("kill")
+        .args([sig, &pid.to_string()])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .await;
+}
+
+#[cfg(not(unix))]
+async fn send_unix_signal(_pid: u32, _sig: &str) {}
 
 fn session_to_response(sess: &HlsSession) -> HlsStatusResponse {
     HlsStatusResponse {
@@ -588,6 +690,9 @@ fn session_to_response(sess: &HlsSession) -> HlsStatusResponse {
 
 async fn kill_and_remove_dir(child_opt: Option<Child>, dir: &Path) {
     if let Some(mut child) = child_opt {
+        if let Some(pid) = child.id() {
+            send_unix_signal(pid, "-CONT").await;
+        }
         let _ = child.kill().await;
         let _ = child.wait().await;
     }

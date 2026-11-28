@@ -86,9 +86,17 @@
   }
 
   function supportsHevcPlayback() {
-    if (video.canPlayType('video/mp4; codecs="hvc1.1.6.L93.B0"') !== '') return true;
-    if (window.MediaSource && typeof MediaSource.isTypeSupported === 'function') {
-      return MediaSource.isTypeSupported('video/mp4; codecs="hvc1.1.6.L93.B0"');
+    const probes = [
+      'video/mp4; codecs="hvc1.1.6.L93.B0"',
+      'video/mp4; codecs="hev1.1.6.L93.B0"',
+      'video/mp4; codecs="hvc1.1.6.L120.90"',
+      'video/mp4; codecs="hev1.1.6.L120.90"',
+    ];
+    for (const p of probes) {
+      if (video.canPlayType(p) !== '') return true;
+      if (window.MediaSource && typeof MediaSource.isTypeSupported === 'function' && MediaSource.isTypeSupported(p)) {
+        return true;
+      }
     }
     return false;
   }
@@ -132,8 +140,13 @@
       hlsInstance = new window.Hls({
         lowLatencyMode: false,
         startPosition: 0,
-        maxBufferLength: 18,
-        backBufferLength: 10,
+        maxBufferLength: 35,
+        maxMaxBufferLength: 60,
+        liveSyncDurationCount: 12,
+        liveMaxLatencyDurationCount: 30,
+        backBufferLength: 15,
+        fragLoadingTimeOut: 25000,
+        fragLoadingMaxRetry: 6,
       });
       hlsInstance.loadSource(playlistUrl);
       hlsInstance.attachMedia(video);
@@ -185,7 +198,7 @@
       if (st.status === 'error') {
         throw new Error(st.error || 'Failed to prepare mobile stream');
       }
-      await new Promise((r) => setTimeout(r, 750));
+      await new Promise((r) => setTimeout(r, 350));
     }
     throw new Error('Timed out waiting for mobile stream segments.');
   }
