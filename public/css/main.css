@@ -1321,3 +1321,79 @@ textarea:focus-visible {
   color: var(--text-secondary);
   text-align: center;
 }
+
+/* Watch Party Synchronization Bar */
+.watch-party-bar {
+  background: rgba(14, 14, 20, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  backdrop-filter: blur(12px);
+}
+
+.party-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.party-join-form,
+.party-status-group,
+.party-actions-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.party-code-input {
+  width: 120px;
+  flex: 0 0 auto;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.party-btn-sm {
+  height: 34px !important;
+  padding: 0 12px !important;
+  font-size: 12.5px !important;
+}
+
+.party-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #a855f7;
+  box-shadow: 0 0 10px #a855f7;
+}
+
+.party-code-badge {
+  font-size: 13px;
+  color: #e5e7eb;
+}
+
+.party-role-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+}
+
+.party-role-pill.host {
+  background: rgba(168, 85, 247, 0.24);
+  color: #d8b4fe;
+  border: 1px solid rgba(168, 85, 247, 0.45);
+}
+
+.party-viewers-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}

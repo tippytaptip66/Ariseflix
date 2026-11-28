@@ -15,6 +15,44 @@
 
   <div class="watch-layout">
     <div class="watch-main-col">
+      <!-- Watch Party Synchronization Bar -->
+      <div id="watch-party-bar" class="watch-party-bar" data-movie-id="<%= movie.id %>">
+        <div id="party-idle-view" class="party-row">
+          <button id="party-start-btn" class="nflx-purple-cta btn-icon party-btn-sm" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Start Watch Party</span>
+          </button>
+          <form id="party-join-form" class="party-join-form">
+            <input id="party-join-code" class="watch-chat-input party-code-input" type="text" maxlength="12" placeholder="Party code" required />
+            <button type="submit" class="nflx-btn-info party-btn-sm">Join</button>
+          </form>
+        </div>
+
+        <div id="party-active-view" class="party-row hidden">
+          <div class="party-status-group">
+            <span class="party-live-dot" aria-hidden="true"></span>
+            <span class="party-code-badge">Party: <strong id="party-code-label"></strong></span>
+            <span id="party-role-label" class="party-role-pill">Synced</span>
+            <span class="party-viewers-pill">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <span id="party-viewers-label">1 watching</span>
+            </span>
+          </div>
+          <div class="party-actions-group">
+            <button id="party-unlock-btn" class="nflx-purple-cta btn-icon party-btn-sm hidden" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+              <span>Sync &amp; Play</span>
+            </button>
+            <button id="party-copy-btn" class="nflx-btn-info btn-icon party-btn-sm" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              <span>Copy Invite Link</span>
+            </button>
+            <button id="party-leave-btn" class="btn-danger party-btn-sm" type="button">Leave</button>
+          </div>
+        </div>
+        <p id="party-error" class="error-text hidden" style="font-size:12px;margin-top:6px"></p>
+      </div>
+
       <div class="nflx-player-box">
         <video id="arise-player" controls autoplay playsinline preload="metadata" src="/stream/<%= movie.id %>"></video>
       </div>
@@ -94,4 +132,5 @@
 </main>
 
 <script src="/js/chat.js"></script>
+<script src="/js/party.js"></script>
 <%- include('partials/footer') %>

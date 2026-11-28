@@ -12,8 +12,9 @@ use axum::{
     routing::{get, post, put},
     Router,
 };
+use std::collections::HashMap;
 use std::sync::Arc;
-use tokio::sync::Semaphore;
+use tokio::sync::{RwLock, Semaphore};
 use tower_http::services::ServeDir;
 use tower_http::trace::TraceLayer;
 
@@ -62,6 +63,7 @@ async fn main() {
         db,
         telegram,
         stream_semaphore: Arc::new(Semaphore::new(config.max_concurrent_streams)),
+        parties: Arc::new(RwLock::new(HashMap::new())),
     };
 
     let app = Router::new()
@@ -87,6 +89,11 @@ async fn main() {
             "/api/chat/messages",
             get(routes::chat::api_chat_list).post(routes::chat::api_chat_post),
         )
+        // Watch Party Synchronization API
+        .route("/api/party/create", post(routes::party::api_party_create))
+        .route("/api/party/:code", get(routes::party::api_party_state))
+        .route("/api/party/:code/sync", post(routes::party::api_party_sync))
+        .route("/api/party/:code/leave", post(routes::party::api_party_leave))
         // Admin API
         .route("/api/admin/login", post(routes::admin::api_admin_login))
         .route("/api/admin/logout", post(routes::admin::api_admin_logout))
