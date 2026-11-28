@@ -10,9 +10,13 @@ pub struct Movie {
     pub poster: String,
     pub category: String,
     pub release_year: Option<i32>,
+    #[serde(skip_serializing)]
     pub telegram_channel_id: i64,
+    #[serde(skip_serializing)]
     pub telegram_message_id: i32,
+    #[serde(skip_serializing)]
     pub telegram_document_id: i64,
+    #[serde(skip_serializing)]
     pub telegram_access_hash: i64,
     #[serde(skip_serializing)]
     pub file_reference: Vec<u8>,

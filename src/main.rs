@@ -101,8 +101,8 @@ async fn main() {
         // Admin API
         .route("/api/admin/login", post(routes::admin::api_admin_login))
         .route("/api/admin/logout", post(routes::admin::api_admin_logout))
-        .route("/api/admin/telegram/status", get(routes::admin::api_telegram_status))
-        .route("/api/admin/telegram/sync", post(routes::admin::api_telegram_sync))
+        .route("/api/admin/source/status", get(routes::admin::api_telegram_status))
+        .route("/api/admin/catalog/sync", post(routes::admin::api_telegram_sync))
         .route("/api/admin/movies", get(routes::admin::api_admin_list_movies))
         .route("/api/admin/movies/approve-all", post(routes::admin::api_admin_approve_all))
         .route("/api/admin/movies/:id/publish", post(routes::admin::api_admin_publish_movie))

@@ -28,7 +28,7 @@ if (syncBtn) {
     fb.classList.remove('hidden');
     syncBtn.disabled = true;
     try {
-      const res = await fetch('/api/admin/telegram/sync', { method: 'POST' });
+      const res = await fetch('/api/admin/catalog/sync', { method: 'POST' });
       if (res.ok) {
         const data = await res.json();
         fb.textContent = `Sync complete: scanned ${data.report.messages_scanned} messages, added ${data.report.movies_added} pending, updated ${data.report.movies_updated}. Reloading…`;

@@ -33,7 +33,7 @@ pub async fn stream_movie(
         .telegram
         .get_client()
         .await
-        .ok_or_else(|| StreamError::TelegramUnavailable("Telegram MTProto client is not connected".to_string()))?;
+        .ok_or_else(|| StreamError::TelegramUnavailable("Media stream source is currently unavailable".to_string()))?;
 
     let permit = state
         .stream_semaphore

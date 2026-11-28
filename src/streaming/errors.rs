@@ -26,7 +26,7 @@ impl IntoResponse for StreamError {
             StreamError::RateLimited(secs) => (
                 StatusCode::TOO_MANY_REQUESTS,
                 [("Retry-After", secs.to_string())],
-                format!("Telegram rate limit reached. Retry after {secs}s"),
+                format!("Stream source busy. Please retry after {secs}s"),
             )
                 .into_response(),
             StreamError::Internal(msg) => {
