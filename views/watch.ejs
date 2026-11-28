@@ -65,8 +65,8 @@
             poster="<%= movie.poster %>"
             data-movie-id="<%= movie.id %>"
             data-mime="<%= movie.mime_type %>"
+            data-stream-url="/stream/<%= movie.id %>"
             data-resume-seconds="<%= resumeSeconds %>"
-            src="/stream/<%= movie.id %>"
           ></video>
           <div id="player-compat-overlay" class="player-compat-overlay hidden">
             <i class="fi fi-rr-refresh compat-spin" aria-hidden="true"></i>
@@ -79,7 +79,7 @@
           <span id="compat-time-label" class="compat-time-label">0:00 / 0:00</span>
         </div>
         <div id="player-fallback" class="player-fallback-banner hidden">
-          <p>Your browser could not start playback directly.</p>
+          <p id="player-fallback-msg">Your browser could not start playback directly.</p>
           <div class="party-actions-group">
             <button id="compat-retry-btn" type="button" class="nflx-purple-cta btn-icon party-btn-sm">
               <i class="fi fi-rr-refresh" aria-hidden="true"></i>
@@ -184,7 +184,7 @@
   </div>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
+<script src="/js/hls.min.js"></script>
 <script src="/js/player.js"></script>
 <script src="/js/rating.js"></script>
 <script src="/js/chat.js"></script>

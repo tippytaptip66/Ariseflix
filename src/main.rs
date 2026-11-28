@@ -125,6 +125,10 @@ async fn main() {
         .route("/stream/:movieId", get(routes::streaming::stream_movie))
         .route("/api/movies/:id/hls/start", post(routes::streaming::start_hls_compat))
         .route(
+            "/api/movies/:id/hls/:sessionId/status",
+            get(routes::streaming::status_hls_compat),
+        )
+        .route(
             "/api/movies/:id/hls/:sessionId/stop",
             post(routes::streaming::stop_hls_compat),
         )

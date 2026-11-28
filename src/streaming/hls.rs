@@ -2,13 +2,14 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::fs;
 use tokio::process::{Child, Command};
 use tokio::sync::RwLock;
 
 const HLS_BASE_DIR: &str = "/tmp/ariseflix_hls";
-const SESSION_TTL_SECS: u64 = 75;
+const SESSION_TTL_SECS: u64 = 90;
 const MAX_ACTIVE_SESSIONS: usize = 3;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -19,14 +20,25 @@ pub struct MediaProbeInfo {
     pub pix_fmt: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HlsStatusState {
+    Starting,
+    Ready,
+    Error,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct HlsStartInfo {
+pub struct HlsStatusResponse {
     pub session_id: String,
+    pub status: HlsStatusState,
+    pub detail: String,
     pub playlist_url: String,
     pub duration: f64,
     pub start_sec: u64,
     pub mode: String,
+    pub error: Option<String>,
 }
 
 pub struct HlsSession {
@@ -36,6 +48,12 @@ pub struct HlsSession {
     pub dir: PathBuf,
     pub child: Option<Child>,
     pub last_accessed: Instant,
+    pub status: HlsStatusState,
+    pub detail: String,
+    pub duration: f64,
+    pub start_sec: u64,
+    pub mode: String,
+    pub error: Option<String>,
 }
 
 pub struct HlsManager {
@@ -97,9 +115,9 @@ impl HlsManager {
             .spawn()
             .map_err(|e| format!("Failed to start ffprobe: {e}"))?;
 
-        let out = tokio::time::timeout(Duration::from_secs(20), child.wait_with_output())
+        let out = tokio::time::timeout(Duration::from_secs(30), child.wait_with_output())
             .await
-            .map_err(|_| "ffprobe timed out".to_string())?
+            .map_err(|_| "Timed out reading media metadata (ffprobe)".to_string())?
             .map_err(|e| format!("ffprobe execution failed: {e}"))?;
 
         if !out.status.success() {
@@ -148,7 +166,7 @@ impl HlsManager {
 
     pub async fn cleanup_stale_and_viewer(&self, viewer_key: Option<&str>) {
         let now = Instant::now();
-        let mut to_remove: Vec<(String, PathBuf, Option<Child>)> = Vec::new();
+        let mut to_remove: Vec<(PathBuf, Option<Child>)> = Vec::new();
 
         {
             let mut map = self.sessions.write().await;
@@ -163,7 +181,7 @@ impl HlsManager {
                     .unwrap_or(false);
                 if expired {
                     if let Some(mut sess) = map.remove(&k) {
-                        to_remove.push((sess.id.clone(), sess.dir.clone(), sess.child.take()));
+                        to_remove.push((sess.dir.clone(), sess.child.take()));
                     }
                 }
             }
@@ -175,7 +193,7 @@ impl HlsManager {
                     .map(|(k, _)| k.clone());
                 if let Some(ok) = oldest_key {
                     if let Some(mut sess) = map.remove(&ok) {
-                        to_remove.push((sess.id.clone(), sess.dir.clone(), sess.child.take()));
+                        to_remove.push((sess.dir.clone(), sess.child.take()));
                     }
                 } else {
                     break;
@@ -183,7 +201,7 @@ impl HlsManager {
             }
         }
 
-        for (_, dir, child_opt) in to_remove {
+        for (dir, child_opt) in to_remove {
             kill_and_remove_dir(child_opt, &dir).await;
         }
     }
@@ -198,22 +216,15 @@ impl HlsManager {
         }
     }
 
-    pub async fn start_session(
-        &self,
+    pub async fn start_session_async(
+        self: &Arc<Self>,
         port: u16,
         movie_id: i64,
         start_sec: u64,
         allow_hevc: bool,
         viewer_key: &str,
-    ) -> Result<HlsStartInfo, String> {
+    ) -> Result<HlsStatusResponse, String> {
         self.cleanup_stale_and_viewer(Some(viewer_key)).await;
-
-        let probe = self.probe_movie(port, movie_id).await.unwrap_or(MediaProbeInfo {
-            duration: 0.0,
-            video_codec: "h264".to_string(),
-            audio_codec: "ac3".to_string(),
-            pix_fmt: "yuv420p".to_string(),
-        });
 
         let session_id = format!(
             "m{}_{}_{}",
@@ -225,6 +236,76 @@ impl HlsManager {
         fs::create_dir_all(&dir)
             .await
             .map_err(|e| format!("Failed to create HLS directory: {e}"))?;
+
+        let initial = HlsSession {
+            id: session_id.clone(),
+            movie_id,
+            viewer_key: viewer_key.to_string(),
+            dir: dir.clone(),
+            child: None,
+            last_accessed: Instant::now(),
+            status: HlsStatusState::Starting,
+            detail: "Inspecting video format…".to_string(),
+            duration: 0.0,
+            start_sec,
+            mode: "Mobile Stream".to_string(),
+            error: None,
+        };
+        let initial_resp = session_to_response(&initial);
+        self.sessions.write().await.insert(session_id.clone(), initial);
+
+        let mgr = Arc::clone(self);
+        let sid = session_id.clone();
+        tokio::spawn(async move {
+            mgr.run_session_worker(sid, dir, port, movie_id, start_sec, allow_hevc)
+                .await;
+        });
+
+        Ok(initial_resp)
+    }
+
+    async fn set_session_error(&self, session_id: &str, err: String) {
+        let mut child_to_kill = None;
+        let mut dir_to_clean = None;
+        {
+            let mut map = self.sessions.write().await;
+            if let Some(sess) = map.get_mut(session_id) {
+                sess.status = HlsStatusState::Error;
+                sess.detail = "Stream preparation failed".to_string();
+                sess.error = Some(err);
+                sess.last_accessed = Instant::now();
+                child_to_kill = sess.child.take();
+                dir_to_clean = Some(sess.dir.clone());
+            }
+        }
+        if let Some(dir) = dir_to_clean {
+            kill_and_remove_dir(child_to_kill, &dir).await;
+        }
+    }
+
+    async fn run_session_worker(
+        self: Arc<Self>,
+        session_id: String,
+        dir: PathBuf,
+        port: u16,
+        movie_id: i64,
+        start_sec: u64,
+        allow_hevc: bool,
+    ) {
+        let probe = match self.probe_movie(port, movie_id).await {
+            Ok(info) => info,
+            Err(err) => {
+                tracing::error!(movie_id, session_id, "HLS probe failed: {err}");
+                self.set_session_error(&session_id, err).await;
+                return;
+            }
+        };
+
+        // Stop if session was cancelled while probing
+        if !self.sessions.read().await.contains_key(&session_id) {
+            let _ = fs::remove_dir_all(&dir).await;
+            return;
+        }
 
         let input_url = format!("http://127.0.0.1:{port}/stream/{movie_id}");
         let is_10bit = probe.pix_fmt.contains("10") || probe.pix_fmt.contains("12");
@@ -240,7 +321,7 @@ impl HlsManager {
             "warning".into(),
             "-re".into(),
             "-rw_timeout".into(),
-            "15000000".into(),
+            "20000000".into(),
         ];
 
         if start_sec > 0 {
@@ -280,11 +361,11 @@ impl HlsManager {
                 "-tune".into(),
                 "zerolatency".into(),
                 "-crf".into(),
-                "24".into(),
+                "26".into(),
                 "-pix_fmt".into(),
                 "yuv420p".into(),
                 "-vf".into(),
-                "scale='min(960,iw)':-2".into(),
+                "scale='min(720,iw)':-2".into(),
                 "-g".into(),
                 "48".into(),
                 "-sc_threshold".into(),
@@ -314,9 +395,9 @@ impl HlsManager {
             "-f".into(),
             "hls".into(),
             "-hls_time".into(),
-            "3".into(),
+            "2".into(),
             "-hls_list_size".into(),
-            "25".into(),
+            "45".into(),
             "-hls_flags".into(),
             "delete_segments+temp_file".into(),
         ]);
@@ -341,27 +422,71 @@ impl HlsManager {
 
         args.push(playlist_path.to_string_lossy().into_owned());
 
-        let log_file = std::fs::File::create(dir.join("ffmpeg.log"))
-            .map_err(|e| format!("Failed to create ffmpeg log: {e}"))?;
+        {
+            let mut map = self.sessions.write().await;
+            if let Some(sess) = map.get_mut(&session_id) {
+                sess.duration = probe.duration;
+                sess.mode = mode.clone();
+                sess.detail = format!("Buffering {mode}…");
+                sess.last_accessed = Instant::now();
+            } else {
+                let _ = fs::remove_dir_all(&dir).await;
+                return;
+            }
+        }
 
-        let mut child = Command::new("ffmpeg")
+        let log_file = match std::fs::File::create(dir.join("ffmpeg.log")) {
+            Ok(f) => f,
+            Err(e) => {
+                self.set_session_error(&session_id, format!("Failed creating log: {e}"))
+                    .await;
+                return;
+            }
+        };
+
+        let mut child = match Command::new("ffmpeg")
             .args(&args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::from(log_file))
             .kill_on_drop(true)
             .spawn()
-            .map_err(|e| format!("Failed to start ffmpeg: {e}"))?;
+        {
+            Ok(c) => c,
+            Err(e) => {
+                self.set_session_error(&session_id, format!("Failed starting ffmpeg: {e}"))
+                    .await;
+                return;
+            }
+        };
 
         let start_wait = Instant::now();
         let mut ready = false;
-        while start_wait.elapsed() < Duration::from_secs(24) {
+        while start_wait.elapsed() < Duration::from_secs(45) {
+            if !self.sessions.read().await.contains_key(&session_id) {
+                kill_and_remove_dir(Some(child), &dir).await;
+                return;
+            }
             if let Ok(Some(status)) = child.try_wait() {
                 let log_txt = fs::read_to_string(dir.join("ffmpeg.log"))
                     .await
                     .unwrap_or_default();
-                let _ = fs::remove_dir_all(&dir).await;
-                return Err(format!("ffmpeg exited early ({status}): {}", log_txt.trim()));
+                let tail = log_txt
+                    .lines()
+                    .rev()
+                    .take(4)
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .collect::<Vec<_>>()
+                    .join(" | ");
+                let _ = kill_and_remove_dir(None, &dir).await;
+                self.set_session_error(
+                    &session_id,
+                    format!("ffmpeg exited ({status}): {tail}"),
+                )
+                .await;
+                return;
             }
             if let Ok(m3u8) = fs::read_to_string(&playlist_path).await {
                 if m3u8.contains("seg_00000") || m3u8.contains("#EXTINF:") {
@@ -373,27 +498,38 @@ impl HlsManager {
         }
 
         if !ready {
+            let log_txt = fs::read_to_string(dir.join("ffmpeg.log"))
+                .await
+                .unwrap_or_default();
             kill_and_remove_dir(Some(child), &dir).await;
-            return Err("Timed out waiting for mobile HLS segments".to_string());
+            self.set_session_error(
+                &session_id,
+                format!("Timed out waiting for segments: {}", log_txt.trim()),
+            )
+            .await;
+            return;
         }
 
-        let session = HlsSession {
-            id: session_id.clone(),
-            movie_id,
-            viewer_key: viewer_key.to_string(),
-            dir,
-            child: Some(child),
-            last_accessed: Instant::now(),
-        };
-        self.sessions.write().await.insert(session_id.clone(), session);
+        let mut map = self.sessions.write().await;
+        if let Some(sess) = map.get_mut(&session_id) {
+            sess.child = Some(child);
+            sess.status = HlsStatusState::Ready;
+            sess.detail = format!("Ready ({mode})");
+            sess.last_accessed = Instant::now();
+        } else {
+            drop(map);
+            kill_and_remove_dir(Some(child), &dir).await;
+        }
+    }
 
-        Ok(HlsStartInfo {
-            playlist_url: format!("/stream/{movie_id}/hls/{session_id}/index.m3u8"),
-            session_id,
-            duration: probe.duration,
-            start_sec,
-            mode,
-        })
+    pub async fn get_status(&self, movie_id: i64, session_id: &str) -> Option<HlsStatusResponse> {
+        let mut map = self.sessions.write().await;
+        let sess = map.get_mut(session_id)?;
+        if sess.movie_id != movie_id {
+            return None;
+        }
+        sess.last_accessed = Instant::now();
+        Some(session_to_response(sess))
     }
 
     pub async fn read_hls_file(
@@ -434,6 +570,19 @@ impl HlsManager {
         let file_path = dir.join(filename);
         let bytes = fs::read(&file_path).await.ok()?;
         Some((bytes, content_type))
+    }
+}
+
+fn session_to_response(sess: &HlsSession) -> HlsStatusResponse {
+    HlsStatusResponse {
+        session_id: sess.id.clone(),
+        status: sess.status.clone(),
+        detail: sess.detail.clone(),
+        playlist_url: format!("/stream/{}/hls/{}/index.m3u8", sess.movie_id, sess.id),
+        duration: sess.duration,
+        start_sec: sess.start_sec,
+        mode: sess.mode.clone(),
+        error: sess.error.clone(),
     }
 }
 

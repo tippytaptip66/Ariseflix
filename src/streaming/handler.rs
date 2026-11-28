@@ -121,7 +121,7 @@ pub async fn start_hls_compat(
 
     let info = state
         .hls
-        .start_session(
+        .start_session_async(
             state.config.server_port,
             movie_id,
             payload.ss.unwrap_or(0),
@@ -130,7 +130,7 @@ pub async fn start_hls_compat(
         )
         .await
         .map_err(|err| {
-            tracing::error!(movie_id, "Failed to start HLS compat stream: {err}");
+            tracing::error!(movie_id, "Failed to queue HLS compat stream: {err}");
             StatusCode::SERVICE_UNAVAILABLE
         })?;
 
@@ -144,6 +144,18 @@ pub async fn start_hls_compat(
         }
     }
     Ok(res)
+}
+
+pub async fn status_hls_compat(
+    Path((movie_id, session_id)): Path<(i64, String)>,
+    State(state): State<AppState>,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    let status = state
+        .hls
+        .get_status(movie_id, &session_id)
+        .await
+        .ok_or(StatusCode::NOT_FOUND)?;
+    Ok(Json(json!(status)))
 }
 
 pub async fn stop_hls_compat(
