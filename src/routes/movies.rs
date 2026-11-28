@@ -29,6 +29,11 @@ pub struct WatchHistoryPayload {
     pub duration_seconds: Option<f64>,
 }
 
+#[derive(Deserialize)]
+pub struct RateMoviePayload {
+    pub rating: i8,
+}
+
 fn gate_redirect(path: &str) -> Response {
     let encoded = urlencoding_path(path);
     Redirect::to(&format!("/gate?next={encoded}")).into_response()
@@ -138,8 +143,9 @@ pub async fn page_movie_details(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
 
-    let resume_pos = if let Some(viewer) = extract_viewer_token(&headers) {
-        movie_service::get_watch_progress(&state.db, &viewer, id)
+    let viewer_opt = extract_viewer_token(&headers);
+    let resume_pos = if let Some(viewer) = viewer_opt.as_deref() {
+        movie_service::get_watch_progress(&state.db, viewer, id)
             .await
             .ok()
             .flatten()
@@ -148,6 +154,10 @@ pub async fn page_movie_details(
     } else {
         0.0
     };
+    let (avg_rating, rating_count, user_rating) =
+        movie_service::get_movie_rating_summary(&state.db, id, viewer_opt.as_deref())
+            .await
+            .unwrap_or((0.0, 0, 0));
 
     let resume_label = format_resume_label(resume_pos);
     let html = render_ejs_file(
@@ -157,6 +167,9 @@ pub async fn page_movie_details(
             "movie": movie,
             "resumeLabel": resume_label,
             "hasResume": resume_pos >= 5.0,
+            "avgRating": format!("{:.1}", avg_rating),
+            "ratingCount": rating_count,
+            "userRating": user_rating,
         }),
     )
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
@@ -177,8 +190,9 @@ pub async fn page_watch(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
 
-    let resume_pos = if let Some(viewer) = extract_viewer_token(&headers) {
-        movie_service::get_watch_progress(&state.db, &viewer, id)
+    let viewer_opt = extract_viewer_token(&headers);
+    let resume_pos = if let Some(viewer) = viewer_opt.as_deref() {
+        movie_service::get_watch_progress(&state.db, viewer, id)
             .await
             .ok()
             .flatten()
@@ -187,6 +201,10 @@ pub async fn page_watch(
     } else {
         0.0
     };
+    let (avg_rating, rating_count, user_rating) =
+        movie_service::get_movie_rating_summary(&state.db, id, viewer_opt.as_deref())
+            .await
+            .unwrap_or((0.0, 0, 0));
     let resume_seconds = resume_pos.max(0.0).floor() as i64;
     let resume_label = format_resume_label(resume_pos);
 
@@ -197,6 +215,9 @@ pub async fn page_watch(
             "movie": movie,
             "resumeSeconds": resume_seconds,
             "resumeLabel": resume_label,
+            "avgRating": format!("{:.1}", avg_rating),
+            "ratingCount": rating_count,
+            "userRating": user_rating,
         }),
     )
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
@@ -231,6 +252,53 @@ pub async fn api_save_watch_progress(
     let mut res = Json(json!({
         "ok": true,
         "resumeLabel": format_resume_label(payload.position_seconds),
+    }))
+    .into_response();
+
+    if is_new {
+        let cookie = format!(
+            "{VIEWER_COOKIE}={viewer}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000"
+        );
+        if let Ok(val) = HeaderValue::from_str(&cookie) {
+            res.headers_mut().insert(header::SET_COOKIE, val);
+        }
+    }
+
+    Ok(res)
+}
+
+pub async fn api_rate_movie(
+    Path(id): Path<i64>,
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<RateMoviePayload>,
+) -> Result<Response, StatusCode> {
+    if !has_gate_access(&headers, &state.config.session_secret) {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    if !(1..=5).contains(&payload.rating) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+
+    let (viewer, is_new) = match extract_viewer_token(&headers) {
+        Some(v) => (v, false),
+        None => (generate_viewer_token(), true),
+    };
+
+    movie_service::upsert_movie_rating(&state.db, &viewer, id, payload.rating)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let (avg, count, user_rating) =
+        movie_service::get_movie_rating_summary(&state.db, id, Some(&viewer))
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let mut res = Json(json!({
+        "ok": true,
+        "average": format!("{:.1}", avg),
+        "count": count,
+        "userRating": user_rating,
     }))
     .into_response();
 

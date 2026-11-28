@@ -7,22 +7,34 @@
       <div class="nflx-billboard-scrim"></div>
       <div class="nflx-billboard-content">
         <div class="nflx-n-series">
-          <span class="n-badge">A</span>
+          <img src="/images/ariseflix-logo.jpg" alt="" class="n-badge-img" />
           <span><%= movie.category %></span>
         </div>
         <h1 class="nflx-billboard-title"><%= movie.title %></h1>
         <div class="nflx-billboard-meta">
           <span class="meta-match btn-icon">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <i class="fi fi-rr-clock" aria-hidden="true"></i>
             <span><%= resumeLabel %></span>
           </span>
           <span>•</span>
           <span><%= movie.release_year %></span>
         </div>
+
+        <div class="star-rating-widget" data-movie-id="<%= movie.id %>" data-user-rating="<%= userRating %>">
+          <div class="star-buttons" role="group" aria-label="Rate this movie 1 to 5 stars">
+            <button type="button" class="star-btn" data-star="1" aria-label="Rate 1 star"><i class="fi fi-rr-star"></i></button>
+            <button type="button" class="star-btn" data-star="2" aria-label="Rate 2 stars"><i class="fi fi-rr-star"></i></button>
+            <button type="button" class="star-btn" data-star="3" aria-label="Rate 3 stars"><i class="fi fi-rr-star"></i></button>
+            <button type="button" class="star-btn" data-star="4" aria-label="Rate 4 stars"><i class="fi fi-rr-star"></i></button>
+            <button type="button" class="star-btn" data-star="5" aria-label="Rate 5 stars"><i class="fi fi-rr-star"></i></button>
+          </div>
+          <span class="star-rating-summary"><%= avgRating %> / 5 (<%= ratingCount %>)</span>
+        </div>
+
         <p class="nflx-billboard-desc"><%= movie.description %></p>
         <div class="nflx-billboard-actions">
           <a href="/watch/<%= movie.id %>" class="nflx-btn-play">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            <i class="fi fi-sr-play" aria-hidden="true"></i>
             <% if (hasResume) { %>
               <span>Resume</span>
             <% } else { %>
@@ -30,7 +42,7 @@
             <% } %>
           </a>
           <a href="/movies" class="nflx-btn-info">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+            <i class="fi fi-rr-arrow-left" aria-hidden="true"></i>
             <span>Back to Browse</span>
           </a>
         </div>
@@ -40,4 +52,5 @@
   </section>
 </main>
 
+<script src="/js/rating.js"></script>
 <%- include('partials/footer') %>

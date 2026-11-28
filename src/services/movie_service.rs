@@ -221,3 +221,49 @@ pub async fn upsert_watch_progress(
     .await?;
     Ok(())
 }
+
+pub async fn upsert_movie_rating(
+    pool: &MySqlPool,
+    viewer_token: &str,
+    movie_id: i64,
+    rating: i8,
+) -> Result<(), sqlx::Error> {
+    let clamped = rating.clamp(1, 5);
+    sqlx::query(
+        "INSERT INTO movie_ratings (viewer_token, movie_id, rating) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE rating = VALUES(rating)",
+    )
+    .bind(viewer_token)
+    .bind(movie_id)
+    .bind(clamped)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub async fn get_movie_rating_summary(
+    pool: &MySqlPool,
+    movie_id: i64,
+    viewer_token: Option<&str>,
+) -> Result<(f64, i64, i32), sqlx::Error> {
+    let (avg_opt, count): (Option<f64>, i64) = sqlx::query_as(
+        "SELECT CAST(AVG(rating) AS DOUBLE), COUNT(*) FROM movie_ratings WHERE movie_id = ?",
+    )
+    .bind(movie_id)
+    .fetch_one(pool)
+    .await?;
+
+    let user_rating = if let Some(vt) = viewer_token {
+        let row: Option<(i8,)> = sqlx::query_as(
+            "SELECT rating FROM movie_ratings WHERE viewer_token = ? AND movie_id = ? LIMIT 1",
+        )
+        .bind(vt)
+        .bind(movie_id)
+        .fetch_optional(pool)
+        .await?;
+        row.map(|r| r.0 as i32).unwrap_or(0)
+    } else {
+        0
+    };
+
+    Ok((avg_opt.unwrap_or(0.0), count, user_rating))
+}

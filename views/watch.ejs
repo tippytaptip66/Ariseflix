@@ -3,11 +3,11 @@
 <main class="nflx-main nflx-watch-page">
   <div class="nflx-watch-bar">
     <a href="/movies/<%= movie.id %>" class="nflx-btn-info">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+      <i class="fi fi-rr-arrow-left" aria-hidden="true"></i>
       <span>Back to Details</span>
     </a>
     <div class="nflx-watch-title">
-      <span class="n-badge">A</span>
+      <img src="/images/ariseflix-logo.jpg" alt="" class="n-badge-img" />
       <h2><%= movie.title %></h2>
     </div>
     <span id="resume-pill" class="maturity-pill"><%= resumeLabel %></span>
@@ -19,7 +19,7 @@
       <div id="watch-party-bar" class="watch-party-bar" data-movie-id="<%= movie.id %>">
         <div id="party-idle-view" class="party-row">
           <button id="party-start-btn" class="nflx-purple-cta btn-icon party-btn-sm" type="button">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <i class="fi fi-rr-users" aria-hidden="true"></i>
             <span>Start Watch Party</span>
           </button>
           <form id="party-join-form" class="party-join-form">
@@ -34,17 +34,17 @@
             <span class="party-code-badge">Party: <strong id="party-code-label"></strong></span>
             <span id="party-role-label" class="party-role-pill">Synced</span>
             <span class="party-viewers-pill">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <i class="fi fi-rr-eye" aria-hidden="true"></i>
               <span id="party-viewers-label">1 watching</span>
             </span>
           </div>
           <div class="party-actions-group">
             <button id="party-unlock-btn" class="nflx-purple-cta btn-icon party-btn-sm hidden" type="button">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+              <i class="fi fi-sr-play" aria-hidden="true"></i>
               <span>Sync &amp; Play</span>
             </button>
             <button id="party-copy-btn" class="nflx-btn-info btn-icon party-btn-sm" type="button">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              <i class="fi fi-rr-link" aria-hidden="true"></i>
               <span>Copy Invite Link</span>
             </button>
             <button id="party-leave-btn" class="btn-danger party-btn-sm" type="button">Leave</button>
@@ -69,9 +69,22 @@
         <div id="player-fallback" class="player-fallback-banner hidden">
           <p>Your mobile browser cannot decode this video container natively.</p>
           <a href="/stream/<%= movie.id %>" class="nflx-purple-cta btn-icon party-btn-sm" target="_blank" rel="noopener">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            <i class="fi fi-sr-play" aria-hidden="true"></i>
             <span>Open in External Player / Stream Direct</span>
           </a>
+        </div>
+      </div>
+
+      <div class="watch-meta-strip">
+        <div class="star-rating-widget" data-movie-id="<%= movie.id %>" data-user-rating="<%= userRating %>">
+          <div class="star-buttons" role="group" aria-label="Rate this movie 1 to 5 stars">
+            <button type="button" class="star-btn" data-star="1" aria-label="Rate 1 star"><i class="fi fi-rr-star"></i></button>
+            <button type="button" class="star-btn" data-star="2" aria-label="Rate 2 stars"><i class="fi fi-rr-star"></i></button>
+            <button type="button" class="star-btn" data-star="3" aria-label="Rate 3 stars"><i class="fi fi-rr-star"></i></button>
+            <button type="button" class="star-btn" data-star="4" aria-label="Rate 4 stars"><i class="fi fi-rr-star"></i></button>
+            <button type="button" class="star-btn" data-star="5" aria-label="Rate 5 stars"><i class="fi fi-rr-star"></i></button>
+          </div>
+          <span class="star-rating-summary"><%= avgRating %> / 5 (<%= ratingCount %>)</span>
         </div>
       </div>
 
@@ -84,7 +97,7 @@
     <aside class="watch-chat-sidebar" aria-label="Live Chat">
       <div class="watch-chat-head">
         <span class="watch-chat-title">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <i class="fi fi-rr-comment-alt" aria-hidden="true"></i>
           <span>Chat</span>
           <small class="muted">(<span id="chat-count">0</span>/10)</small>
         </span>
@@ -108,7 +121,7 @@
           required
         />
         <button type="submit" class="watch-chat-send" aria-label="Send message">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          <i class="fi fi-rr-paper-plane" aria-hidden="true"></i>
         </button>
       </form>
       <p id="chat-send-error" class="error-text hidden" style="font-size:12px;margin-top:6px"></p>
@@ -150,6 +163,7 @@
 </main>
 
 <script src="/js/player.js"></script>
+<script src="/js/rating.js"></script>
 <script src="/js/chat.js"></script>
 <script src="/js/party.js"></script>
 <%- include('partials/footer') %>

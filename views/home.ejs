@@ -23,7 +23,7 @@
       <div class="nflx-billboard-scrim"></div>
       <div class="nflx-billboard-content">
         <div class="nflx-n-series">
-          <span class="n-badge">A</span>
+          <img src="/images/ariseflix-logo.jpg" alt="" class="n-badge-img" />
           <span>ARISEFLIX FILM</span>
         </div>
         <h2 class="nflx-billboard-title"><%= featured.title %></h2>
@@ -38,11 +38,11 @@
         <p class="nflx-billboard-desc"><%= featured.description %></p>
         <div class="nflx-billboard-actions">
           <a href="/watch/<%= featured.id %>" class="nflx-btn-play">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            <i class="fi fi-sr-play" aria-hidden="true"></i>
             <span>Play</span>
           </a>
           <a href="/movies/<%= featured.id %>" class="nflx-btn-info">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <i class="fi fi-rr-info" aria-hidden="true"></i>
             <span>More Info</span>
           </a>
         </div>
@@ -55,7 +55,7 @@
       <div class="nflx-billboard-scrim"></div>
       <div class="nflx-billboard-content">
         <div class="nflx-n-series">
-          <span class="n-badge">A</span>
+          <img src="/images/ariseflix-logo.jpg" alt="" class="n-badge-img" />
           <span>ARISEFLIX CLOUD</span>
         </div>
         <h2 class="nflx-billboard-title">Unlimited Private Streaming</h2>
@@ -64,7 +64,7 @@
         </p>
         <div class="nflx-billboard-actions">
           <a href="/admin" class="nflx-btn-play">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            <i class="fi fi-sr-play" aria-hidden="true"></i>
             <span>Open Admin</span>
           </a>
           <a href="/movies" class="nflx-btn-info">
@@ -83,12 +83,12 @@
         <h2>New on AriseFlix</h2>
         <a href="/movies" class="nflx-explore-link">
           <span>Explore All</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          <i class="fi fi-rr-angle-right" aria-hidden="true"></i>
         </a>
       </div>
       <div class="nflx-carousel-wrap">
         <button class="nflx-chev left" type="button" aria-label="Scroll left">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          <i class="fi fi-rr-angle-left" aria-hidden="true"></i>
         </button>
         <div class="nflx-row-track">
           <% each(movies, m) { %>
@@ -104,7 +104,7 @@
           <% } %>
         </div>
         <button class="nflx-chev right" type="button" aria-label="Scroll right">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          <i class="fi fi-rr-angle-right" aria-hidden="true"></i>
         </button>
       </div>
     </div>
@@ -114,12 +114,12 @@
         <h2>Watch It Again &amp; Featured Picks</h2>
         <a href="/movies" class="nflx-explore-link">
           <span>Explore All</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          <i class="fi fi-rr-angle-right" aria-hidden="true"></i>
         </a>
       </div>
       <div class="nflx-carousel-wrap">
         <button class="nflx-chev left" type="button" aria-label="Scroll left">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          <i class="fi fi-rr-angle-left" aria-hidden="true"></i>
         </button>
         <div class="nflx-row-track">
           <% each(movies, m) { %>
@@ -128,7 +128,7 @@
             <span class="card-ribbon">HD</span>
             <div class="card-hover-overlay">
               <div class="card-hover-title card-title-with-icon">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                <i class="fi fi-sr-play" style="font-size:12px" aria-hidden="true"></i>
                 <span><%= m.title %></span>
               </div>
               <div class="card-hover-meta"><%= m.category %></div>
@@ -137,7 +137,7 @@
           <% } %>
         </div>
         <button class="nflx-chev right" type="button" aria-label="Scroll right">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          <i class="fi fi-rr-angle-right" aria-hidden="true"></i>
         </button>
       </div>
     </div>

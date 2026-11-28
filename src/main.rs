@@ -83,6 +83,7 @@ async fn main() {
         .route("/api/movies", get(routes::movies::api_list_movies))
         .route("/api/movies/search", get(routes::movies::api_search_movies))
         .route("/api/movies/:id", get(routes::movies::api_get_movie))
+        .route("/api/movies/:id/rate", post(routes::movies::api_rate_movie))
         .route("/api/watch-history/:id", post(routes::movies::api_save_watch_progress))
         .route("/api/categories", get(routes::movies::api_list_categories))
         // Public Chat & User Auth API
