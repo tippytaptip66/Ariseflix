@@ -1397,3 +1397,267 @@ textarea:focus-visible {
   font-size: 12px;
   color: var(--text-secondary);
 }
+
+/* =========================================================
+   MOBILE & TOUCH OPTIMIZATION (Phones & Small Tablets)
+   ========================================================= */
+@media (hover: none) {
+  .card-hover-overlay {
+    opacity: 1;
+  }
+  .card-badge-bottom {
+    display: none;
+  }
+  .nflx-chev {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --gutter: 14px;
+    --header-height: 60px;
+  }
+
+  .nflx-header {
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .nflx-header-left {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .ariseflix-mark {
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
+  }
+
+  .ariseflix-text {
+    display: none;
+  }
+
+  .nflx-nav {
+    gap: 4px;
+  }
+
+  .nflx-nav-pill {
+    padding: 6px 10px;
+    font-size: 13px;
+    gap: 5px;
+  }
+
+  .nflx-nav-pill svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .nflx-header-right {
+    gap: 6px;
+  }
+
+  .nflx-search-wrap.open .nflx-search-input {
+    width: 112px;
+    font-size: 14px;
+  }
+
+  .nflx-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .nflx-avatar {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* Sub-header & scrollable genre pills */
+  .nflx-sub-header {
+    padding: 8px var(--gutter) 12px;
+    gap: 10px;
+  }
+
+  .nflx-sub-title {
+    font-size: 20px;
+  }
+
+  .purple-bar {
+    height: 22px;
+  }
+
+  .nflx-genre-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .nflx-genre-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nflx-pill {
+    flex-shrink: 0;
+    padding: 6px 13px;
+    font-size: 12.5px;
+  }
+
+  /* Billboard Hero */
+  .nflx-billboard-wrap {
+    padding: 4px var(--gutter) 22px;
+  }
+
+  .nflx-billboard {
+    min-height: 300px;
+    padding: 20px 16px;
+    border-radius: 10px;
+  }
+
+  .nflx-recent-corner {
+    top: 12px;
+    right: 12px;
+    bottom: auto;
+    font-size: 11px;
+    padding: 4px 9px;
+  }
+
+  .nflx-billboard-title {
+    font-size: 24px;
+  }
+
+  .nflx-billboard-desc {
+    font-size: 13.5px;
+    margin-bottom: 16px;
+    -webkit-line-clamp: 2;
+  }
+
+  .nflx-btn-play,
+  .nflx-btn-info,
+  .nflx-purple-cta {
+    height: 40px;
+    padding: 0 16px;
+    font-size: 13.5px;
+  }
+
+  /* Carousels & 2-Column Mobile Grid */
+  .nflx-rows {
+    gap: 24px;
+    padding-bottom: 36px;
+  }
+
+  .nflx-row-head h2 {
+    font-size: 17px;
+  }
+
+  .nflx-row-track {
+    grid-auto-columns: 175px;
+    gap: 8px;
+  }
+
+  .nflx-grid-16x9 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .card-hover-overlay {
+    opacity: 1;
+    padding: 8px;
+  }
+
+  .card-hover-title {
+    font-size: 12.5px;
+  }
+
+  .card-hover-meta {
+    font-size: 10.5px;
+  }
+
+  .card-badge-bottom {
+    display: none;
+  }
+
+  /* Watch Page, Watch Party & Chat */
+  .nflx-watch-page {
+    padding: 12px var(--gutter) 32px;
+  }
+
+  .nflx-watch-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .nflx-watch-title {
+    order: -1;
+    width: 100%;
+  }
+
+  .nflx-watch-title h2 {
+    font-size: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .watch-party-bar {
+    padding: 10px;
+  }
+
+  .party-row {
+    gap: 8px;
+  }
+
+  .party-join-form {
+    width: 100%;
+  }
+
+  .party-code-input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .watch-chat-sidebar {
+    height: 410px;
+    min-height: 320px;
+  }
+
+  .watch-chat-input {
+    font-size: 16px;
+  }
+
+  /* Admin & Modals */
+  .stats-row {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .stat-card {
+    padding: 14px;
+  }
+
+  .stat-value {
+    font-size: 22px;
+  }
+
+  .inline-form {
+    flex-direction: column;
+  }
+
+  .action-cell {
+    flex-wrap: wrap;
+  }
+
+  .modal-card {
+    padding: 18px;
+  }
+
+  .modal-grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .nflx-login-box {
+    padding: 30px 20px;
+  }
+}
