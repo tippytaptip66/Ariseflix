@@ -1,1 +1,3 @@
-pub use crate::streaming::handler::stream_movie;
+pub use crate::streaming::handler::{
+    serve_hls_file, start_hls_compat, stop_hls_compat, stream_movie,
+};

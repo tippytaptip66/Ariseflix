@@ -54,24 +54,42 @@
       </div>
 
       <div class="nflx-player-box">
-        <video
-          id="arise-player"
-          controls
-          playsinline
-          webkit-playsinline="true"
-          x5-playsinline="true"
-          preload="metadata"
-          poster="<%= movie.poster %>"
-          data-movie-id="<%= movie.id %>"
-          data-resume-seconds="<%= resumeSeconds %>"
-          src="/stream/<%= movie.id %>"
-        ></video>
+        <div class="player-stage">
+          <video
+            id="arise-player"
+            controls
+            playsinline
+            webkit-playsinline="true"
+            x5-playsinline="true"
+            preload="metadata"
+            poster="<%= movie.poster %>"
+            data-movie-id="<%= movie.id %>"
+            data-mime="<%= movie.mime_type %>"
+            data-resume-seconds="<%= resumeSeconds %>"
+            src="/stream/<%= movie.id %>"
+          ></video>
+          <div id="player-compat-overlay" class="player-compat-overlay hidden">
+            <i class="fi fi-rr-refresh compat-spin" aria-hidden="true"></i>
+            <span id="player-compat-text">Optimizing stream for your mobile browser…</span>
+          </div>
+        </div>
+        <div id="compat-seek-wrap" class="compat-seek-wrap hidden">
+          <span id="compat-mode-badge" class="party-role-pill host">Mobile Stream</span>
+          <input id="compat-seek-slider" class="compat-seek-slider" type="range" min="0" max="100" value="0" aria-label="Seek timeline" />
+          <span id="compat-time-label" class="compat-time-label">0:00 / 0:00</span>
+        </div>
         <div id="player-fallback" class="player-fallback-banner hidden">
-          <p>Your mobile browser cannot decode this video container natively.</p>
-          <a href="/stream/<%= movie.id %>" class="nflx-purple-cta btn-icon party-btn-sm" target="_blank" rel="noopener">
-            <i class="fi fi-sr-play" aria-hidden="true"></i>
-            <span>Open in External Player / Stream Direct</span>
-          </a>
+          <p>Your browser could not start playback directly.</p>
+          <div class="party-actions-group">
+            <button id="compat-retry-btn" type="button" class="nflx-purple-cta btn-icon party-btn-sm">
+              <i class="fi fi-rr-refresh" aria-hidden="true"></i>
+              <span>Retry Mobile Stream</span>
+            </button>
+            <a href="/stream/<%= movie.id %>" class="nflx-btn-info btn-icon party-btn-sm" target="_blank" rel="noopener">
+              <i class="fi fi-sr-play" aria-hidden="true"></i>
+              <span>Open Direct</span>
+            </a>
+          </div>
         </div>
       </div>
 
@@ -86,6 +104,10 @@
           </div>
           <span class="star-rating-summary"><%= avgRating %> / 5 (<%= ratingCount %>)</span>
         </div>
+        <button id="compat-toggle-btn" type="button" class="nflx-btn-info btn-icon party-btn-sm">
+          <i class="fi fi-rr-smartphone" aria-hidden="true"></i>
+          <span>Mobile Compat Mode</span>
+        </button>
       </div>
 
       <div class="nflx-watch-desc">
@@ -162,6 +184,7 @@
   </div>
 </main>
 
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
 <script src="/js/player.js"></script>
 <script src="/js/rating.js"></script>
 <script src="/js/chat.js"></script>

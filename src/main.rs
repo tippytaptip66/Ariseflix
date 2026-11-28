@@ -65,6 +65,7 @@ async fn main() {
         telegram,
         stream_semaphore: Arc::new(Semaphore::new(config.max_concurrent_streams)),
         parties: Arc::new(RwLock::new(HashMap::new())),
+        hls: Arc::new(streaming::hls::HlsManager::new()),
     };
 
     let app = Router::new()
@@ -120,8 +121,17 @@ async fn main() {
         .route("/api/admin/categories", post(routes::admin::api_admin_add_category))
         .route("/api/admin/logs", get(routes::admin::api_admin_sync_logs))
         .route("/api/admin/chat/clear", post(routes::admin::api_admin_clear_chat))
-        // >2 GB HTTP Range Video Streaming Route
+        // >2 GB HTTP Range Video Streaming + Mobile HLS Compatibility Routes
         .route("/stream/:movieId", get(routes::streaming::stream_movie))
+        .route("/api/movies/:id/hls/start", post(routes::streaming::start_hls_compat))
+        .route(
+            "/api/movies/:id/hls/:sessionId/stop",
+            post(routes::streaming::stop_hls_compat),
+        )
+        .route(
+            "/stream/:movieId/hls/:sessionId/:file",
+            get(routes::streaming::serve_hls_file),
+        )
         // Static public assets
         .nest_service("/css", ServeDir::new("public/css"))
         .nest_service("/js", ServeDir::new("public/js"))

@@ -1,4 +1,5 @@
 use crate::config::AppConfig;
+use crate::streaming::hls::HlsManager;
 use crate::telegram::TelegramManager;
 use sqlx::MySqlPool;
 use std::collections::HashMap;
@@ -25,4 +26,5 @@ pub struct AppState {
     pub telegram: Arc<TelegramManager>,
     pub stream_semaphore: Arc<Semaphore>,
     pub parties: PartyStore,
+    pub hls: Arc<HlsManager>,
 }

@@ -58,13 +58,14 @@
 
   async function pushHostSync() {
     if (!activeCode || !hostToken) return;
+    const pos = window.ArisePlayer ? window.ArisePlayer.getCurrentTime() : video.currentTime || 0;
     try {
       const res = await fetch(`/api/party/${activeCode}/sync`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           host_token: hostToken,
-          position_seconds: video.currentTime || 0,
+          position_seconds: pos,
           is_playing: !video.paused,
         }),
       });
@@ -87,9 +88,14 @@
     viewersLabel.textContent = `${state.viewer_count || 1} watching`;
 
     const targetTime = Number(state.position_seconds || 0);
-    const drift = Math.abs((video.currentTime || 0) - targetTime);
-    if (drift > 1.8 && Number.isFinite(targetTime)) {
-      video.currentTime = targetTime;
+    const curTime = window.ArisePlayer ? window.ArisePlayer.getCurrentTime() : video.currentTime || 0;
+    const drift = Math.abs(curTime - targetTime);
+    if (drift > 2.2 && Number.isFinite(targetTime)) {
+      if (window.ArisePlayer) {
+        window.ArisePlayer.seekTo(targetTime);
+      } else {
+        video.currentTime = targetTime;
+      }
     }
 
     if (state.is_playing && video.paused) {
