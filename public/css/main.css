@@ -206,6 +206,30 @@ body.nflx-body {
   border: 1px solid rgba(168, 85, 247, 0.55);
 }
 
+.nflx-admin-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, rgba(168, 85, 247, 0.28) 0%, rgba(109, 40, 217, 0.48) 100%);
+  border: 1px solid rgba(168, 85, 247, 0.6);
+  color: #f3e8ff;
+  font-size: 16px;
+  transition: transform 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.nflx-profile-btn:hover .nflx-admin-badge {
+  transform: translateY(-1px);
+  background: var(--arise-purple-solid);
+  box-shadow: 0 0 16px rgba(139, 92, 246, 0.55);
+}
+
+.admin-title-icon {
+  font-size: 24px;
+  color: #c084fc;
+}
+
 /* SUB-HEADER (Netflix Browse Genre Header) */
 .nflx-main {
   flex: 1;
@@ -1676,9 +1700,11 @@ textarea:focus-visible {
     height: 34px;
   }
 
-  .nflx-avatar {
-    width: 28px;
-    height: 28px;
+  .nflx-avatar,
+  .nflx-admin-badge {
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
   }
 
   /* Sub-header & scrollable genre pills */

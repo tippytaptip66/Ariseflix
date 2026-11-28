@@ -26,7 +26,7 @@
           <span>Movies</span>
         </a>
         <a href="/admin" class="nflx-nav-pill" data-nav="/admin">
-          <i class="fi fi-rr-settings" aria-hidden="true"></i>
+          <i class="fi fi-rr-dashboard-panel" aria-hidden="true"></i>
           <span>Admin</span>
         </a>
       </nav>
@@ -40,8 +40,10 @@
         <input id="header-search-input" class="nflx-search-input" type="search" placeholder="Titles, genres…" aria-label="Search titles" />
       </form>
 
-      <a href="/admin" class="nflx-profile-btn" title="Admin Dashboard">
-        <img src="/images/ariseflix-logo.jpg?v=2" alt="AriseFlix Admin" class="nflx-avatar" />
+      <a href="/admin" class="nflx-profile-btn" title="Admin Dashboard" aria-label="Admin Dashboard">
+        <span class="nflx-admin-badge">
+          <i class="fi fi-rr-user-gear" aria-hidden="true"></i>
+        </span>
       </a>
     </div>
   </header>
