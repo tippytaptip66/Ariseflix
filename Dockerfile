@@ -24,9 +24,11 @@ COPY views ./views
 COPY public ./public
 COPY migrations ./migrations
 RUN mkdir -p /app/data /app/public/images/posters
+COPY start.sh /app/start.sh
+RUN chmod +x /app/start.sh
 
 ENV SERVER_HOST=0.0.0.0
 ENV SERVER_PORT=3000
 EXPOSE 3000
 
-CMD ["/app/telegram-movie-streaming"]
+CMD ["/app/start.sh"]
