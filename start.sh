@@ -2,8 +2,6 @@
 # AriseFlix cloud startup script
 # Handles Telegram session restore from env var if provided
 
-set -e
-
 mkdir -p /app/data /app/public/images/posters
 
 # If a base64-encoded session is provided as env var, restore it
@@ -14,4 +12,8 @@ if [ -n "$TELEGRAM_SESSION_B64" ]; then
 fi
 
 echo "[AriseFlix] Starting server..."
-/app/telegram-movie-streaming 2>&1 || echo "[AriseFlix] Server exited with code $?"
+/app/telegram-movie-streaming > /tmp/app.log 2>&1
+CODE=$?
+echo "[AriseFlix] Server exited with code: $CODE"
+cat /tmp/app.log
+exit $CODE
