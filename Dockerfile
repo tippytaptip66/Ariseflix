@@ -13,7 +13,7 @@ RUN rm -rf src
 # Build real application
 COPY src ./src
 COPY migrations ./migrations
-RUN cargo build --release
+RUN rm -f target/release/telegram-movie-streaming target/release/deps/telegram_movie_streaming* && cargo build --release
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
