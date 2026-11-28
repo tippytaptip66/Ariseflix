@@ -10,7 +10,7 @@
       <span class="n-badge">A</span>
       <h2><%= movie.title %></h2>
     </div>
-    <span class="maturity-pill"><%= movie.mime_type %></span>
+    <span id="resume-pill" class="maturity-pill"><%= resumeLabel %></span>
   </div>
 
   <div class="watch-layout">
@@ -54,7 +54,25 @@
       </div>
 
       <div class="nflx-player-box">
-        <video id="arise-player" controls autoplay playsinline preload="metadata" src="/stream/<%= movie.id %>"></video>
+        <video
+          id="arise-player"
+          controls
+          playsinline
+          webkit-playsinline="true"
+          x5-playsinline="true"
+          preload="metadata"
+          poster="<%= movie.poster %>"
+          data-movie-id="<%= movie.id %>"
+          data-resume-seconds="<%= resumeSeconds %>"
+          src="/stream/<%= movie.id %>"
+        ></video>
+        <div id="player-fallback" class="player-fallback-banner hidden">
+          <p>Your mobile browser cannot decode this video container natively.</p>
+          <a href="/stream/<%= movie.id %>" class="nflx-purple-cta btn-icon party-btn-sm" target="_blank" rel="noopener">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            <span>Open in External Player / Stream Direct</span>
+          </a>
+        </div>
       </div>
 
       <div class="nflx-watch-desc">
@@ -131,6 +149,7 @@
   </div>
 </main>
 
+<script src="/js/player.js"></script>
 <script src="/js/chat.js"></script>
 <script src="/js/party.js"></script>
 <%- include('partials/footer') %>

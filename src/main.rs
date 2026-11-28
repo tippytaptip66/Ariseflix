@@ -67,6 +67,9 @@ async fn main() {
     };
 
     let app = Router::new()
+        // Security Gate
+        .route("/gate", get(routes::gate::page_gate))
+        .route("/api/gate/verify", post(routes::gate::api_verify_gate))
         // EJS Page Routes
         .route("/", get(routes::movies::page_home))
         .route("/movies", get(routes::movies::page_movies))
@@ -79,6 +82,7 @@ async fn main() {
         .route("/api/movies", get(routes::movies::api_list_movies))
         .route("/api/movies/search", get(routes::movies::api_search_movies))
         .route("/api/movies/:id", get(routes::movies::api_get_movie))
+        .route("/api/watch-history/:id", post(routes::movies::api_save_watch_progress))
         .route("/api/categories", get(routes::movies::api_list_categories))
         // Public Chat & User Auth API
         .route("/api/chat/me", get(routes::chat::api_chat_me))

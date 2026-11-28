@@ -19,7 +19,7 @@
   <section class="nflx-billboard-wrap">
     <% if (hasFeatured) { %>
     <div class="nflx-billboard">
-      <div class="nflx-billboard-bg" style="background-image:url('<%= featured.poster %>')"></div>
+      <div class="nflx-billboard-bg" style="background-image:url('<%= featured.poster %>'), linear-gradient(135deg, #1b0b33 0%, #090611 100%)"></div>
       <div class="nflx-billboard-scrim"></div>
       <div class="nflx-billboard-content">
         <div class="nflx-n-series">
@@ -93,7 +93,7 @@
         <div class="nflx-row-track">
           <% each(movies, m) { %>
           <a href="/movies/<%= m.id %>" class="nflx-card-16x9">
-            <img src="<%= m.poster %>" alt="<%= m.title %>" loading="lazy" />
+            <img src="<%= m.poster %>" alt="<%= m.title %>" loading="lazy" onerror="this.onerror=null;this.src='/images/arise-banner.jpg'" />
             <span class="card-ribbon">A</span>
             <div class="card-hover-overlay">
               <div class="card-hover-title"><%= m.title %></div>
@@ -124,7 +124,7 @@
         <div class="nflx-row-track">
           <% each(movies, m) { %>
           <a href="/watch/<%= m.id %>" class="nflx-card-16x9">
-            <img src="<%= m.poster %>" alt="<%= m.title %>" loading="lazy" />
+            <img src="<%= m.poster %>" alt="<%= m.title %>" loading="lazy" onerror="this.onerror=null;this.src='/images/arise-banner.jpg'" />
             <span class="card-ribbon">HD</span>
             <div class="card-hover-overlay">
               <div class="card-hover-title card-title-with-icon">

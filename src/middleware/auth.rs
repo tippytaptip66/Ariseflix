@@ -3,6 +3,8 @@ use sha2::{Digest, Sha256};
 
 pub const ADMIN_COOKIE: &str = "ariseflix_admin_session";
 pub const USER_COOKIE: &str = "ariseflix_user_session";
+pub const GATE_COOKIE: &str = "ariseflix_gate_pass";
+pub const VIEWER_COOKIE: &str = "ariseflix_viewer_token";
 
 fn sign_token(prefix: &str, username: &str, secret: &str) -> String {
     let mut hasher = Sha256::new();
@@ -65,4 +67,32 @@ pub fn optional_user(headers: &HeaderMap, secret: &str) -> Option<String> {
 
 pub fn require_user(headers: &HeaderMap, secret: &str) -> Result<String, StatusCode> {
     optional_user(headers, secret).ok_or(StatusCode::UNAUTHORIZED)
+}
+
+pub fn sign_gate_token(secret: &str) -> String {
+    sign_token("ariseflix-gate-v1:", "unlocked", secret)
+}
+
+pub fn has_gate_access(headers: &HeaderMap, secret: &str) -> bool {
+    let Some(cookie) = extract_cookie(headers, GATE_COOKIE) else {
+        return false;
+    };
+    verify_token("ariseflix-gate-v1:", cookie, secret).is_some()
+}
+
+pub fn extract_viewer_token(headers: &HeaderMap) -> Option<String> {
+    extract_cookie(headers, VIEWER_COOKIE)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty() && s.len() <= 120)
+}
+
+pub fn generate_viewer_token() -> String {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let mut hasher = Sha256::new();
+    hasher.update(nanos.to_le_bytes());
+    hex::encode(hasher.finalize())[..32].to_string()
 }

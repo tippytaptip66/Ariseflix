@@ -1,0 +1,33 @@
+<%- include('partials/header') %>
+
+<main class="nflx-login-page">
+  <div class="nflx-login-bg"></div>
+  <div class="nflx-login-scrim"></div>
+  <div class="nflx-login-box">
+    <div class="gate-icon-wrap">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    </div>
+    <h1>Security Check</h1>
+    <p class="muted" style="margin-bottom:18px;line-height:1.5">
+      Who is the president of <strong>Arise Esports</strong>? <span style="opacity:.8">(first name only)</span>
+    </p>
+    <form id="gate-form" class="nflx-login-form" data-next="<%= nextUrl %>">
+      <input
+        id="gate-answer"
+        class="nflx-input-field"
+        type="text"
+        placeholder="Enter security code"
+        autocomplete="off"
+        required
+      />
+      <button id="gate-submit" type="submit" class="nflx-purple-cta btn-icon" style="justify-content:center">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>Unlock AriseFlix</span>
+      </button>
+    </form>
+    <p id="gate-error" class="error-text hidden"></p>
+  </div>
+</main>
+
+<script src="/js/gate.js"></script>
+<%- include('partials/footer') %>

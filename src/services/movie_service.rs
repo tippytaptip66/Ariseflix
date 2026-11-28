@@ -188,3 +188,36 @@ pub async fn refresh_movie_file_reference(
         .await?;
     Ok(())
 }
+
+pub async fn get_watch_progress(
+    pool: &MySqlPool,
+    viewer_token: &str,
+    movie_id: i64,
+) -> Result<Option<(f64, f64)>, sqlx::Error> {
+    sqlx::query_as::<_, (f64, f64)>(
+        "SELECT position_seconds, duration_seconds FROM watch_history WHERE viewer_token = ? AND movie_id = ? LIMIT 1",
+    )
+    .bind(viewer_token)
+    .bind(movie_id)
+    .fetch_optional(pool)
+    .await
+}
+
+pub async fn upsert_watch_progress(
+    pool: &MySqlPool,
+    viewer_token: &str,
+    movie_id: i64,
+    position_seconds: f64,
+    duration_seconds: f64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO watch_history (viewer_token, movie_id, position_seconds, duration_seconds) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE position_seconds = VALUES(position_seconds), duration_seconds = VALUES(duration_seconds)",
+    )
+    .bind(viewer_token)
+    .bind(movie_id)
+    .bind(position_seconds.max(0.0))
+    .bind(duration_seconds.max(0.0))
+    .execute(pool)
+    .await?;
+    Ok(())
+}
