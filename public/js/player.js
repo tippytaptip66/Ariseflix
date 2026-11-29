@@ -298,7 +298,13 @@
     if (!compatMode) {
       const isPartyGuest = new URLSearchParams(window.location.search).has('party');
       const initialStart = !isPartyGuest && resumeSeconds >= 5 ? resumeSeconds : 0;
-      activateCompatStream(initialStart, true, false);
+      if (isMobileBrowser) {
+        // On mobile: auto-activate compat stream immediately
+        activateCompatStream(initialStart, true, false);
+      } else {
+        // On desktop: don't auto-activate — show a message so the user can click manually
+        showFallback('This file format cannot be played directly. Click "Mobile Stream" to transcode it.');
+      }
     } else if (!compatLoading) {
       showFallback('Video playback error in mobile compatibility player.');
     }
