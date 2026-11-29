@@ -1,4 +1,7 @@
-use serde::{Deserialize, Serialize};
+use crate::services::movie_service;
+use crate::state::AppState;
+use crate::streaming::pipe;
+use serde::Serialize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -13,14 +16,6 @@ const SESSION_TTL_SECS: u64 = 90;
 const MAX_ACTIVE_SESSIONS: usize = 3;
 const BUFFER_HIGH_WATER_SEGS: i64 = 18;
 const BUFFER_LOW_WATER_SEGS: i64 = 10;
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct MediaProbeInfo {
-    pub duration: f64,
-    pub video_codec: String,
-    pub audio_codec: String,
-    pub pix_fmt: String,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -61,130 +56,12 @@ pub struct HlsSession {
 
 pub struct HlsManager {
     sessions: RwLock<HashMap<String, HlsSession>>,
-    probe_cache: RwLock<HashMap<i64, MediaProbeInfo>>,
-}
-
-#[derive(Deserialize)]
-struct FfprobeOutput {
-    format: Option<FfprobeFormat>,
-    streams: Option<Vec<FfprobeStream>>,
-}
-
-#[derive(Deserialize)]
-struct FfprobeFormat {
-    duration: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct FfprobeStream {
-    codec_type: Option<String>,
-    codec_name: Option<String>,
-    pix_fmt: Option<String>,
 }
 
 impl HlsManager {
     pub fn new() -> Self {
         Self {
             sessions: RwLock::new(HashMap::new()),
-            probe_cache: RwLock::new(HashMap::new()),
-        }
-    }
-
-    /// Try to probe, returning Err on any failure (used internally).
-    async fn try_probe_movie(&self, port: u16, movie_id: i64) -> Result<MediaProbeInfo, String> {
-        let input_url = format!("http://127.0.0.1:{port}/stream/{movie_id}");
-        let mut cmd = Command::new("ffprobe");
-        cmd.args([
-            "-v",
-            "error",
-            "-print_format",
-            "json",
-            "-show_format",
-            "-show_streams",
-            "-probesize",
-            "1500000",
-            "-analyzeduration",
-            "1500000",
-            &input_url,
-        ])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
-
-        let child = cmd
-            .spawn()
-            .map_err(|e| format!("Failed to start ffprobe: {e}"))?;
-
-        let out = tokio::time::timeout(Duration::from_secs(25), child.wait_with_output())
-            .await
-            .map_err(|_| "Timed out reading media metadata (ffprobe)".to_string())?
-            .map_err(|e| format!("ffprobe execution failed: {e}"))?;
-
-        if !out.status.success() {
-            let err_txt = String::from_utf8_lossy(&out.stderr);
-            return Err(format!("ffprobe failed: {}", err_txt.trim()));
-        }
-
-        let parsed: FfprobeOutput = serde_json::from_slice(&out.stdout)
-            .map_err(|e| format!("Invalid ffprobe JSON: {e}"))?;
-
-        let duration = parsed
-            .format
-            .and_then(|f| f.duration)
-            .and_then(|d| d.parse::<f64>().ok())
-            .filter(|d| d.is_finite() && *d > 0.0)
-            .unwrap_or(0.0);
-
-        let mut video_codec = String::new();
-        let mut audio_codec = String::new();
-        let mut pix_fmt = String::new();
-
-        if let Some(streams) = parsed.streams {
-            for s in streams {
-                match s.codec_type.as_deref() {
-                    Some("video") if video_codec.is_empty() => {
-                        video_codec = s.codec_name.unwrap_or_default().to_lowercase();
-                        pix_fmt = s.pix_fmt.unwrap_or_default().to_lowercase();
-                    }
-                    Some("audio") if audio_codec.is_empty() => {
-                        audio_codec = s.codec_name.unwrap_or_default().to_lowercase();
-                    }
-                    _ => {}
-                }
-            }
-        }
-
-        Ok(MediaProbeInfo {
-            duration,
-            video_codec,
-            audio_codec,
-            pix_fmt,
-        })
-    }
-
-    /// Probe movie codec info. Always returns a valid MediaProbeInfo — falls back to
-    /// safe defaults (triggers H.264 transcode path) if ffprobe cannot read the stream.
-    pub async fn probe_movie(&self, port: u16, movie_id: i64) -> MediaProbeInfo {
-        if let Some(cached) = self.probe_cache.read().await.get(&movie_id).cloned() {
-            return cached;
-        }
-
-        match self.try_probe_movie(port, movie_id).await {
-            Ok(info) => {
-                self.probe_cache.write().await.insert(movie_id, info.clone());
-                info
-            }
-            Err(err) => {
-                tracing::warn!(movie_id, "ffprobe failed, using safe transcode fallback: {err}");
-                // Safe fallback: unknown video codec forces libx264 transcode path,
-                // ac3 audio forces AAC re-encode — both always work on mobile.
-                MediaProbeInfo {
-                    duration: 0.0,
-                    video_codec: "unknown".to_string(),
-                    audio_codec: "ac3".to_string(),
-                    pix_fmt: "yuv420p10le".to_string(),
-                }
-            }
         }
     }
 
@@ -242,7 +119,7 @@ impl HlsManager {
 
     pub async fn start_session_async(
         self: &Arc<Self>,
-        port: u16,
+        app_state: AppState,
         movie_id: i64,
         start_sec: u64,
         allow_hevc: bool,
@@ -251,10 +128,7 @@ impl HlsManager {
         self.cleanup_stale_and_viewer(Some(viewer_key)).await;
 
         let session_id = format!(
-            "m{}_{}_{}",
-            movie_id,
-            start_sec,
-            chrono::Utc::now().timestamp_millis()
+            "m{}_{}_{}", movie_id, start_sec, chrono::Utc::now().timestamp_millis()
         );
         let dir = PathBuf::from(HLS_BASE_DIR).join(&session_id);
         fs::create_dir_all(&dir)
@@ -270,7 +144,7 @@ impl HlsManager {
             last_accessed: Instant::now(),
             highest_served_seg: -1,
             status: HlsStatusState::Starting,
-            detail: "Inspecting video format…".to_string(),
+            detail: "Preparing mobile stream…".to_string(),
             duration: 0.0,
             start_sec,
             mode: "Mobile Stream".to_string(),
@@ -282,7 +156,7 @@ impl HlsManager {
         let mgr = Arc::clone(self);
         let sid = session_id.clone();
         tokio::spawn(async move {
-            mgr.run_session_worker(sid, dir, port, movie_id, start_sec, allow_hevc)
+            mgr.run_session_worker(sid, dir, app_state, movie_id, start_sec, allow_hevc)
                 .await;
         });
 
@@ -312,41 +186,57 @@ impl HlsManager {
         self: Arc<Self>,
         session_id: String,
         dir: PathBuf,
-        port: u16,
+        app_state: AppState,
         movie_id: i64,
         start_sec: u64,
-        allow_hevc: bool,
+        _allow_hevc: bool,
     ) {
-        let probe = self.probe_movie(port, movie_id).await;
+        // Look up the movie from DB
+        let movie = match movie_service::get_movie_by_id(&app_state.db, movie_id).await {
+            Ok(Some(m)) => m,
+            Ok(None) => {
+                self.set_session_error(&session_id, "Movie not found".into()).await;
+                return;
+            }
+            Err(e) => {
+                self.set_session_error(&session_id, format!("DB error: {e}")).await;
+                return;
+            }
+        };
+
+        // Get Telegram client
+        let client = match app_state.telegram.get_client().await {
+            Some(c) => c,
+            None => {
+                self.set_session_error(&session_id, "Media source unavailable".into()).await;
+                return;
+            }
+        };
+
+        // Acquire stream semaphore
+        let permit = match app_state.stream_semaphore.clone().acquire_owned().await {
+            Ok(p) => p,
+            Err(_) => {
+                self.set_session_error(&session_id, "Stream concurrency limit reached".into()).await;
+                return;
+            }
+        };
 
         if !self.sessions.read().await.contains_key(&session_id) {
             let _ = fs::remove_dir_all(&dir).await;
             return;
         }
 
-        let input_url = format!("http://127.0.0.1:{port}/stream/{movie_id}");
-        let copy_h264 = probe.video_codec == "h264";
-        let copy_hevc = probe.video_codec == "hevc" && allow_hevc;
-        let copy_modern = matches!(probe.video_codec.as_str(), "vp9" | "av1");
-        let is_fmp4 = copy_hevc || copy_modern;
-        let copy_audio = matches!(probe.audio_codec.as_str(), "aac" | "mp3");
+        // Skip ffprobe entirely — always use the safe transcode path.
+        // For mobile HLS, we always transcode to H.264 + AAC which works everywhere.
+        let mode = "Mobile Fast H.264".to_string();
 
-        // Run ffmpeg at full download speed (no -re sleep) with HTTP reconnects;
-        // the buffer pacer below pauses/resumes ffmpeg via SIGSTOP/SIGCONT so it stays
-        // 30-54s ahead without ever starving playback or filling disk.
+        // Build ffmpeg args with pipe:0 input (data piped from Telegram directly)
         let mut args: Vec<String> = vec![
             "-y".into(),
             "-hide_banner".into(),
             "-loglevel".into(),
             "warning".into(),
-            "-reconnect".into(),
-            "1".into(),
-            "-reconnect_streamed".into(),
-            "1".into(),
-            "-reconnect_delay_max".into(),
-            "2".into(),
-            "-rw_timeout".into(),
-            "20000000".into(),
             "-probesize".into(),
             "1500000".into(),
             "-analyzeduration".into(),
@@ -360,67 +250,43 @@ impl HlsManager {
 
         args.extend([
             "-i".into(),
-            input_url,
+            "pipe:0".into(),
             "-map".into(),
             "0:v:0".into(),
             "-map".into(),
             "0:a:0?".into(),
             "-sn".into(),
             "-dn".into(),
+            // Always transcode video to H.264 for maximum mobile compatibility
+            "-c:v".into(),
+            "libx264".into(),
+            "-preset".into(),
+            "ultrafast".into(),
+            "-tune".into(),
+            "zerolatency".into(),
+            "-crf".into(),
+            "27".into(),
+            "-pix_fmt".into(),
+            "yuv420p".into(),
+            "-vf".into(),
+            "scale='min(640,iw)':-2".into(),
+            "-g".into(),
+            "72".into(),
+            "-sc_threshold".into(),
+            "0".into(),
+            "-threads".into(),
+            "2".into(),
+            // Always re-encode audio to AAC
+            "-c:a".into(),
+            "aac".into(),
+            "-ac".into(),
+            "2".into(),
+            "-b:a".into(),
+            "128k".into(),
         ]);
 
-        let mode: String;
-        if copy_h264 {
-            mode = if copy_audio {
-                "Direct Remux (H.264)".into()
-            } else {
-                "Video Remux + AAC Audio".into()
-            };
-            args.extend(["-c:v".into(), "copy".into()]);
-        } else if copy_hevc {
-            mode = "HEVC Remux + AAC Audio".into();
-            args.extend(["-c:v".into(), "copy".into(), "-tag:v".into(), "hvc1".into()]);
-        } else if copy_modern {
-            mode = "Direct Remux".into();
-            args.extend(["-c:v".into(), "copy".into()]);
-        } else {
-            mode = "Mobile Fast H.264".into();
-            args.extend([
-                "-c:v".into(),
-                "libx264".into(),
-                "-preset".into(),
-                "ultrafast".into(),
-                "-tune".into(),
-                "zerolatency".into(),
-                "-crf".into(),
-                "27".into(),
-                "-pix_fmt".into(),
-                "yuv420p".into(),
-                "-vf".into(),
-                "scale='min(640,iw)':-2".into(),
-                "-g".into(),
-                "72".into(),
-                "-sc_threshold".into(),
-                "0".into(),
-                "-threads".into(),
-                "2".into(),
-            ]);
-        }
-
-        if copy_audio {
-            args.extend(["-c:a".into(), "copy".into()]);
-        } else {
-            args.extend([
-                "-c:a".into(),
-                "aac".into(),
-                "-ac".into(),
-                "2".into(),
-                "-b:a".into(),
-                "128k".into(),
-            ]);
-        }
-
         let playlist_path = dir.join("index.m3u8");
+        let seg_pattern = dir.join("seg_%05d.ts");
         args.extend([
             "-avoid_negative_ts".into(),
             "make_zero".into(),
@@ -432,32 +298,14 @@ impl HlsManager {
             "40".into(),
             "-hls_flags".into(),
             "delete_segments+temp_file".into(),
+            "-hls_segment_filename".into(),
+            seg_pattern.to_string_lossy().into_owned(),
+            playlist_path.to_string_lossy().into_owned(),
         ]);
-
-        if is_fmp4 {
-            let seg_pattern = dir.join("seg_%05d.m4s");
-            args.extend([
-                "-hls_segment_type".into(),
-                "fmp4".into(),
-                "-hls_fmp4_init_filename".into(),
-                "init.mp4".into(),
-                "-hls_segment_filename".into(),
-                seg_pattern.to_string_lossy().into_owned(),
-            ]);
-        } else {
-            let seg_pattern = dir.join("seg_%05d.ts");
-            args.extend([
-                "-hls_segment_filename".into(),
-                seg_pattern.to_string_lossy().into_owned(),
-            ]);
-        }
-
-        args.push(playlist_path.to_string_lossy().into_owned());
 
         {
             let mut map = self.sessions.write().await;
             if let Some(sess) = map.get_mut(&session_id) {
-                sess.duration = probe.duration;
                 sess.mode = mode.clone();
                 sess.detail = format!("Buffering {mode}…");
                 sess.last_accessed = Instant::now();
@@ -478,7 +326,7 @@ impl HlsManager {
 
         let mut child = match Command::new("ffmpeg")
             .args(&args)
-            .stdin(Stdio::null())
+            .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::from(log_file))
             .kill_on_drop(true)
@@ -491,6 +339,18 @@ impl HlsManager {
                 return;
             }
         };
+
+        // Spawn the Telegram→stdin pipe feeder (runs in background, holds semaphore permit)
+        let _feeder_handle = pipe::spawn_telegram_to_stdin(
+            &mut child,
+            client,
+            app_state.telegram.clone(),
+            app_state.db.clone(),
+            movie,
+            0, // always stream from byte 0; ffmpeg -ss handles seeking
+            app_state.config.stream_chunk_size,
+            permit,
+        );
 
         let pid_opt = child.id();
 
@@ -555,7 +415,7 @@ impl HlsManager {
             }
         }
 
-        // Background pacer & idle reaper: keep ffmpeg ~30-54s ahead without stalling or filling /tmp
+        // Background pacer & idle reaper
         self.pace_and_reap_loop(&session_id, &dir, pid_opt).await;
     }
 

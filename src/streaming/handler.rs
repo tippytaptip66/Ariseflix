@@ -3,6 +3,7 @@ use crate::services::movie_service;
 use crate::state::AppState;
 use crate::streaming::chunks::stream_telegram_range;
 use crate::streaming::errors::StreamError;
+use crate::streaming::pipe;
 use crate::streaming::range::parse_range_header;
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
@@ -127,7 +128,7 @@ pub async fn start_hls_compat(
     let info = state
         .hls
         .start_session_async(
-            state.config.server_port,
+            state.clone(),
             movie_id,
             payload.ss.unwrap_or(0),
             payload.allow_hevc.unwrap_or(false),
@@ -200,36 +201,38 @@ pub struct FastMp4Query {
     pub ss: Option<u64>,
 }
 
-/// Instant fragmented-MP4 remux stream (`-c:v copy`) for Android browsers:
-/// streams directly from ffmpeg stdout pipe with zero disk buffering or polling delay.
+/// Instant fragmented-MP4 remux stream for Android browsers:
+/// pipes Telegram data directly into ffmpeg stdin (pipe:0) — no self-HTTP call,
+/// no disk buffering, no polling delay.
 pub async fn stream_fast_mp4(
     Path(movie_id): Path<i64>,
     State(state): State<AppState>,
     Query(query): Query<FastMp4Query>,
 ) -> Result<Response, StatusCode> {
-    let _movie = movie_service::get_published_movie_by_id(&state.db, movie_id)
+    let movie = movie_service::get_published_movie_by_id(&state.db, movie_id)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
 
-    // Skip probing entirely — always remux with copy video + aac audio.
-    // This avoids the ffprobe-on-self race that caused "Stream ends prematurely" errors.
-    // ffmpeg handles container/codec detection internally when it opens the stream.
-    let input_url = format!("http://127.0.0.1:{}/stream/{}", state.config.server_port, movie_id);
+    let client = state
+        .telegram
+        .get_client()
+        .await
+        .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+
+    let permit = state
+        .stream_semaphore
+        .clone()
+        .acquire_owned()
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+
     let start_sec = query.ss.unwrap_or(0);
 
     let mut args: Vec<String> = vec![
         "-hide_banner".into(),
         "-loglevel".into(),
         "error".into(),
-        "-reconnect".into(),
-        "1".into(),
-        "-reconnect_streamed".into(),
-        "1".into(),
-        "-reconnect_delay_max".into(),
-        "2".into(),
-        "-rw_timeout".into(),
-        "20000000".into(),
         "-probesize".into(),
         "1500000".into(),
         "-analyzeduration".into(),
@@ -243,7 +246,7 @@ pub async fn stream_fast_mp4(
 
     args.extend([
         "-i".into(),
-        input_url,
+        "pipe:0".into(),
         "-map".into(),
         "0:v:0".into(),
         "-map".into(),
@@ -259,9 +262,6 @@ pub async fn stream_fast_mp4(
         "2".into(),
         "-b:a".into(),
         "128k".into(),
-    ]);
-
-    args.extend([
         "-avoid_negative_ts".into(),
         "make_zero".into(),
         "-movflags".into(),
@@ -273,7 +273,7 @@ pub async fn stream_fast_mp4(
 
     let mut child = Command::new("ffmpeg")
         .args(&args)
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .kill_on_drop(true)
@@ -282,6 +282,18 @@ pub async fn stream_fast_mp4(
             tracing::error!(movie_id, "Failed to spawn ffmpeg for fast.mp4: {e}");
             StatusCode::SERVICE_UNAVAILABLE
         })?;
+
+    // Spawn the Telegram→stdin pipe feeder (runs in background, holds semaphore permit)
+    let _feeder = pipe::spawn_telegram_to_stdin(
+        &mut child,
+        client,
+        state.telegram.clone(),
+        state.db.clone(),
+        movie,
+        0, // stream from byte 0; ffmpeg -ss handles seeking
+        state.config.stream_chunk_size,
+        permit,
+    );
 
     let stdout = child.stdout.take().ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
     let byte_stream = stream::unfold((child, stdout), |(mut child, mut stdout)| async move {
