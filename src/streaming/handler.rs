@@ -3,6 +3,7 @@ use crate::services::movie_service;
 use crate::state::AppState;
 use crate::streaming::chunks::stream_telegram_range;
 use crate::streaming::errors::StreamError;
+use crate::streaming::hls::mime_to_ffmpeg_input_format;
 use crate::streaming::pipe;
 use crate::streaming::range::parse_range_header;
 use axum::body::Body;
@@ -229,14 +230,18 @@ pub async fn stream_fast_mp4(
 
     let start_sec = query.ss.unwrap_or(0);
 
+    // Explicit input format hint — tells ffmpeg the container type without probing.
+    // Critical for pipe:0 inputs because there's no Content-Type header to rely on.
+    let input_fmt = mime_to_ffmpeg_input_format(&movie.mime_type);
+
     let mut args: Vec<String> = vec![
         "-hide_banner".into(),
         "-loglevel".into(),
         "error".into(),
         "-probesize".into(),
-        "1500000".into(),
+        "50000000".into(),
         "-analyzeduration".into(),
-        "1500000".into(),
+        "10000000".into(),
     ];
 
     if start_sec > 0 {
@@ -245,6 +250,8 @@ pub async fn stream_fast_mp4(
     }
 
     args.extend([
+        "-f".into(),
+        input_fmt.into(),
         "-i".into(),
         "pipe:0".into(),
         "-map".into(),

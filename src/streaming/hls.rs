@@ -17,6 +17,27 @@ const MAX_ACTIVE_SESSIONS: usize = 3;
 const BUFFER_HIGH_WATER_SEGS: i64 = 18;
 const BUFFER_LOW_WATER_SEGS: i64 = 10;
 
+/// Map a MIME type to the ffmpeg input format name so pipe:0 inputs
+/// don't require ffmpeg to auto-detect the container from raw bytes.
+pub fn mime_to_ffmpeg_input_format(mime: &str) -> &'static str {
+    if mime.contains("matroska") || mime.contains("mkv") {
+        "matroska"
+    } else if mime.contains("webm") {
+        "webm"
+    } else if mime.contains("mp4") || mime.contains("mpeg4") || mime.contains("m4v") {
+        "mp4"
+    } else if mime.contains("avi") {
+        "avi"
+    } else if mime.contains("x-ms-wmv") || mime.contains("wmv") {
+        "asf"
+    } else if mime.contains("x-flv") || mime.contains("flv") {
+        "flv"
+    } else {
+        // Default: treat as Matroska — covers the majority of Telegram movie uploads
+        "matroska"
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum HlsStatusState {
@@ -231,6 +252,10 @@ impl HlsManager {
         // For mobile HLS, we always transcode to H.264 + AAC which works everywhere.
         let mode = "Mobile Fast H.264".to_string();
 
+        // Explicit input format hint — tells ffmpeg the container type without probing.
+        // Critical for pipe:0 inputs because there's no Content-Type header to rely on.
+        let input_fmt = mime_to_ffmpeg_input_format(&movie.mime_type);
+
         // Build ffmpeg args with pipe:0 input (data piped from Telegram directly)
         let mut args: Vec<String> = vec![
             "-y".into(),
@@ -238,9 +263,9 @@ impl HlsManager {
             "-loglevel".into(),
             "warning".into(),
             "-probesize".into(),
-            "1500000".into(),
+            "50000000".into(),
             "-analyzeduration".into(),
-            "1500000".into(),
+            "10000000".into(),
         ];
 
         if start_sec > 0 {
@@ -249,6 +274,8 @@ impl HlsManager {
         }
 
         args.extend([
+            "-f".into(),
+            input_fmt.into(),
             "-i".into(),
             "pipe:0".into(),
             "-map".into(),
