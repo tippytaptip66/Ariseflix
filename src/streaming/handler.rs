@@ -5,11 +5,16 @@ use crate::streaming::chunks::stream_telegram_range;
 use crate::streaming::errors::StreamError;
 use crate::streaming::range::parse_range_header;
 use axum::body::Body;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Json, Response};
+use bytes::Bytes;
+use futures::stream;
 use serde::Deserialize;
 use serde_json::json;
+use std::process::Stdio;
+use tokio::io::AsyncReadExt;
+use tokio::process::Command;
 
 pub async fn stream_movie(
     Path(movie_id): Path<i64>,
@@ -188,4 +193,117 @@ pub async fn serve_hls_file(
     hdrs.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
     hdrs.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
     Ok(response)
+}
+
+#[derive(Deserialize)]
+pub struct FastMp4Query {
+    pub ss: Option<u64>,
+}
+
+/// Instant fragmented-MP4 remux stream (`-c:v copy`) for Android browsers:
+/// streams directly from ffmpeg stdout pipe with zero disk buffering or polling delay.
+pub async fn stream_fast_mp4(
+    Path(movie_id): Path<i64>,
+    State(state): State<AppState>,
+    Query(query): Query<FastMp4Query>,
+) -> Result<Response, StatusCode> {
+    let _movie = movie_service::get_published_movie_by_id(&state.db, movie_id)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+
+    // Skip probing entirely — always remux with copy video + aac audio.
+    // This avoids the ffprobe-on-self race that caused "Stream ends prematurely" errors.
+    // ffmpeg handles container/codec detection internally when it opens the stream.
+    let input_url = format!("http://127.0.0.1:{}/stream/{}", state.config.server_port, movie_id);
+    let start_sec = query.ss.unwrap_or(0);
+
+    let mut args: Vec<String> = vec![
+        "-hide_banner".into(),
+        "-loglevel".into(),
+        "error".into(),
+        "-reconnect".into(),
+        "1".into(),
+        "-reconnect_streamed".into(),
+        "1".into(),
+        "-reconnect_delay_max".into(),
+        "2".into(),
+        "-rw_timeout".into(),
+        "20000000".into(),
+        "-probesize".into(),
+        "1500000".into(),
+        "-analyzeduration".into(),
+        "1500000".into(),
+    ];
+
+    if start_sec > 0 {
+        args.push("-ss".into());
+        args.push(start_sec.to_string());
+    }
+
+    args.extend([
+        "-i".into(),
+        input_url,
+        "-map".into(),
+        "0:v:0".into(),
+        "-map".into(),
+        "0:a:0?".into(),
+        "-sn".into(),
+        "-dn".into(),
+        "-c:v".into(),
+        "copy".into(),
+        // Re-encode audio to AAC stereo — universally supported on Android/iOS
+        "-c:a".into(),
+        "aac".into(),
+        "-ac".into(),
+        "2".into(),
+        "-b:a".into(),
+        "128k".into(),
+    ]);
+
+    args.extend([
+        "-avoid_negative_ts".into(),
+        "make_zero".into(),
+        "-movflags".into(),
+        "frag_keyframe+empty_moov+default_base_moof".into(),
+        "-f".into(),
+        "mp4".into(),
+        "pipe:1".into(),
+    ]);
+
+    let mut child = Command::new("ffmpeg")
+        .args(&args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|e| {
+            tracing::error!(movie_id, "Failed to spawn ffmpeg for fast.mp4: {e}");
+            StatusCode::SERVICE_UNAVAILABLE
+        })?;
+
+    let stdout = child.stdout.take().ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
+    let byte_stream = stream::unfold((child, stdout), |(mut child, mut stdout)| async move {
+        let mut buf = vec![0u8; 64 * 1024];
+        match stdout.read(&mut buf).await {
+            Ok(0) => {
+                let _ = child.wait().await;
+                None
+            }
+            Ok(n) => {
+                buf.truncate(n);
+                Some((Ok::<Bytes, std::io::Error>(Bytes::from(buf)), (child, stdout)))
+            }
+            Err(e) => Some((Err(e), (child, stdout))),
+        }
+    });
+
+    let mut res = Response::new(Body::from_stream(byte_stream));
+    *res.status_mut() = StatusCode::OK;
+    res.headers_mut()
+        .insert(header::CONTENT_TYPE, HeaderValue::from_static("video/mp4"));
+    res.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    Ok(res)
 }

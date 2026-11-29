@@ -90,11 +90,8 @@ impl HlsManager {
         }
     }
 
-    pub async fn probe_movie(&self, port: u16, movie_id: i64) -> Result<MediaProbeInfo, String> {
-        if let Some(cached) = self.probe_cache.read().await.get(&movie_id).cloned() {
-            return Ok(cached);
-        }
-
+    /// Try to probe, returning Err on any failure (used internally).
+    async fn try_probe_movie(&self, port: u16, movie_id: i64) -> Result<MediaProbeInfo, String> {
         let input_url = format!("http://127.0.0.1:{port}/stream/{movie_id}");
         let mut cmd = Command::new("ffprobe");
         cmd.args([
@@ -157,14 +154,38 @@ impl HlsManager {
             }
         }
 
-        let info = MediaProbeInfo {
+        Ok(MediaProbeInfo {
             duration,
             video_codec,
             audio_codec,
             pix_fmt,
-        };
-        self.probe_cache.write().await.insert(movie_id, info.clone());
-        Ok(info)
+        })
+    }
+
+    /// Probe movie codec info. Always returns a valid MediaProbeInfo — falls back to
+    /// safe defaults (triggers H.264 transcode path) if ffprobe cannot read the stream.
+    pub async fn probe_movie(&self, port: u16, movie_id: i64) -> MediaProbeInfo {
+        if let Some(cached) = self.probe_cache.read().await.get(&movie_id).cloned() {
+            return cached;
+        }
+
+        match self.try_probe_movie(port, movie_id).await {
+            Ok(info) => {
+                self.probe_cache.write().await.insert(movie_id, info.clone());
+                info
+            }
+            Err(err) => {
+                tracing::warn!(movie_id, "ffprobe failed, using safe transcode fallback: {err}");
+                // Safe fallback: unknown video codec forces libx264 transcode path,
+                // ac3 audio forces AAC re-encode — both always work on mobile.
+                MediaProbeInfo {
+                    duration: 0.0,
+                    video_codec: "unknown".to_string(),
+                    audio_codec: "ac3".to_string(),
+                    pix_fmt: "yuv420p10le".to_string(),
+                }
+            }
+        }
     }
 
     pub async fn cleanup_stale_and_viewer(&self, viewer_key: Option<&str>) {
@@ -296,14 +317,7 @@ impl HlsManager {
         start_sec: u64,
         allow_hevc: bool,
     ) {
-        let probe = match self.probe_movie(port, movie_id).await {
-            Ok(info) => info,
-            Err(err) => {
-                tracing::error!(movie_id, session_id, "HLS probe failed: {err}");
-                self.set_session_error(&session_id, err).await;
-                return;
-            }
-        };
+        let probe = self.probe_movie(port, movie_id).await;
 
         if !self.sessions.read().await.contains_key(&session_id) {
             let _ = fs::remove_dir_all(&dir).await;
@@ -311,10 +325,10 @@ impl HlsManager {
         }
 
         let input_url = format!("http://127.0.0.1:{port}/stream/{movie_id}");
-        let is_10bit = probe.pix_fmt.contains("10") || probe.pix_fmt.contains("12");
-        let copy_h264 = probe.video_codec == "h264" && !is_10bit;
-        let copy_hevc = probe.video_codec == "hevc" && allow_hevc && !is_10bit;
-        let is_fmp4 = copy_hevc;
+        let copy_h264 = probe.video_codec == "h264";
+        let copy_hevc = probe.video_codec == "hevc" && allow_hevc;
+        let copy_modern = matches!(probe.video_codec.as_str(), "vp9" | "av1");
+        let is_fmp4 = copy_hevc || copy_modern;
         let copy_audio = matches!(probe.audio_codec.as_str(), "aac" | "mp3");
 
         // Run ffmpeg at full download speed (no -re sleep) with HTTP reconnects;
@@ -366,6 +380,9 @@ impl HlsManager {
         } else if copy_hevc {
             mode = "HEVC Remux + AAC Audio".into();
             args.extend(["-c:v".into(), "copy".into(), "-tag:v".into(), "hvc1".into()]);
+        } else if copy_modern {
+            mode = "Direct Remux".into();
+            args.extend(["-c:v".into(), "copy".into()]);
         } else {
             mode = "Mobile Fast H.264".into();
             args.extend([
