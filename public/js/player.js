@@ -298,15 +298,9 @@
     if (!compatMode) {
       const isPartyGuest = new URLSearchParams(window.location.search).has('party');
       const initialStart = !isPartyGuest && resumeSeconds >= 5 ? resumeSeconds : 0;
-      if (isMobileBrowser) {
-        // On mobile: auto-activate compat stream immediately
-        activateCompatStream(initialStart, true, false);
-      } else {
-        // On desktop: don't auto-activate — show a message so the user can click manually
-        showFallback('This file format cannot be played directly. Click "Mobile Stream" to transcode it.');
-      }
+      activateCompatStream(initialStart, true, false);
     } else if (!compatLoading) {
-      showFallback('Video playback error in mobile compatibility player.');
+      showFallback('Video playback error in compatibility player.');
     }
   });
 
@@ -358,9 +352,12 @@
     isCompatMode: () => compatMode,
   };
 
-  // Decide initial playback strategy without wasting a parallel Telegram download
+  // Decide initial playback strategy:
+  // - Any browser that reports it can't play the mime type → compat immediately (no wasted attempt)
+  // - Mobile browsers with matroska/MKV → compat immediately (no mobile decoder)
+  // - Everything else → try native direct stream; error handler will catch failures
   const cannotPlayMime = mimeType && video.canPlayType(mimeType) === '';
-  if (isMobileBrowser && (cannotPlayMime || mimeType.includes('matroska'))) {
+  if (cannotPlayMime || (isMobileBrowser && mimeType.includes('matroska'))) {
     const isPartyGuest = new URLSearchParams(window.location.search).has('party');
     const initialStart = !isPartyGuest && resumeSeconds >= 5 ? resumeSeconds : 0;
     activateCompatStream(initialStart, false, false);

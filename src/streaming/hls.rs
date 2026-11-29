@@ -250,7 +250,7 @@ impl HlsManager {
 
         // Skip ffprobe entirely — always use the safe transcode path.
         // For mobile HLS, we always transcode to H.264 + AAC which works everywhere.
-        let mode = "Mobile Fast H.264".to_string();
+        let mode = "Compat H.264".to_string();
 
         // Explicit input format hint — tells ffmpeg the container type without probing.
         // Critical for pipe:0 inputs because there's no Content-Type header to rely on.
