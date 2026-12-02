@@ -92,7 +92,7 @@
         </button>
         <div class="nflx-row-track">
           <% each(movies, m) { %>
-          <a href="/movies/<%= m.id %>" class="nflx-card-16x9">
+          <a href="/movies/<%= m.id %>" class="nflx-card-16x9" data-movie-id="<%= m.id %>" data-mime="<%= m.mime_type %>">
             <img src="<%= m.poster %>" alt="<%= m.title %>" loading="lazy" onerror="this.onerror=null;this.src='/images/arise-banner.jpg'" />
             <span class="card-ribbon">A</span>
             <div class="card-hover-overlay">
@@ -123,7 +123,7 @@
         </button>
         <div class="nflx-row-track">
           <% each(movies, m) { %>
-          <a href="/watch/<%= m.id %>" class="nflx-card-16x9">
+          <a href="/watch/<%= m.id %>" class="nflx-card-16x9" data-movie-id="<%= m.id %>" data-mime="<%= m.mime_type %>">
             <img src="<%= m.poster %>" alt="<%= m.title %>" loading="lazy" onerror="this.onerror=null;this.src='/images/arise-banner.jpg'" />
             <span class="card-ribbon">HD</span>
             <div class="card-hover-overlay">

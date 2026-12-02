@@ -21,7 +21,7 @@
 
     <div id="movies-grid" class="nflx-grid-16x9">
       <% each(movies, m) { %>
-      <a href="/movies/<%= m.id %>" class="nflx-card-16x9 grid-card">
+      <a href="/movies/<%= m.id %>" class="nflx-card-16x9 grid-card" data-movie-id="<%= m.id %>" data-mime="<%= m.mime_type %>">
         <img src="<%= m.poster %>" alt="<%= m.title %>" loading="lazy" onerror="this.onerror=null;this.src='/images/arise-banner.jpg'" />
         <span class="card-ribbon">A</span>
         <div class="card-hover-overlay visible-title">

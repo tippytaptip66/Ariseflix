@@ -202,7 +202,148 @@ pub struct FastMp4Query {
     pub ss: Option<u64>,
 }
 
-/// Instant fragmented-MP4 remux stream for Android browsers:
+/// 25-second preview clip piped directly from Telegram, starting at the middle of the movie.
+/// Used for hover previews on movie cards.
+pub async fn stream_preview(
+    Path(movie_id): Path<i64>,
+    State(state): State<AppState>,
+) -> Result<Response, StatusCode> {
+    let movie = movie_service::get_published_movie_by_id(&state.db, movie_id)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+
+    let client = state
+        .telegram
+        .get_client()
+        .await
+        .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+
+    // Use try_acquire so hovering never blocks or delays the main stream
+    let permit = state
+        .stream_semaphore
+        .clone()
+        .try_acquire_owned()
+        .map_err(|_| StatusCode::TOO_MANY_REQUESTS)?;
+
+    // Seek to the middle of the movie.
+    // If duration is stored use it; otherwise fall back to 40% of file bytes.
+    let start_sec: u64 = if movie.duration > 60 {
+        (movie.duration as u64) / 2
+    } else {
+        0
+    };
+
+    // Byte offset: start at 40% of file when no timestamp seek is needed
+    // (ffmpeg will scan forward to the nearest keyframe from this offset)
+    let byte_offset: u64 = if start_sec == 0 {
+        movie.file_size * 2 / 5
+    } else {
+        0 // let ffmpeg handle -ss seeking from byte 0
+    };
+
+    let input_fmt = mime_to_ffmpeg_input_format(&movie.mime_type);
+
+    let mut args: Vec<String> = vec![
+        "-hide_banner".into(),
+        "-loglevel".into(),
+        "error".into(),
+        "-probesize".into(),
+        "50000000".into(),
+        "-analyzeduration".into(),
+        "10000000".into(),
+    ];
+
+    if start_sec > 0 {
+        args.push("-ss".into());
+        args.push(start_sec.to_string());
+    }
+
+    args.extend([
+        "-f".into(),
+        input_fmt.into(),
+        "-i".into(),
+        "pipe:0".into(),
+        "-map".into(),
+        "0:v:0".into(),
+        "-map".into(),
+        "0:a:0?".into(),
+        "-sn".into(),
+        "-dn".into(),
+        "-t".into(),
+        "25".into(), // 25-second preview clip
+        "-c:v".into(),
+        "libx264".into(),
+        "-preset".into(),
+        "ultrafast".into(),
+        "-crf".into(),
+        "30".into(),
+        "-pix_fmt".into(),
+        "yuv420p".into(),
+        "-vf".into(),
+        "scale=640:-2".into(),
+        "-c:a".into(),
+        "aac".into(),
+        "-ac".into(),
+        "2".into(),
+        "-b:a".into(),
+        "96k".into(),
+        "-avoid_negative_ts".into(),
+        "make_zero".into(),
+        "-movflags".into(),
+        "frag_keyframe+empty_moov+default_base_moof".into(),
+        "-f".into(),
+        "mp4".into(),
+        "pipe:1".into(),
+    ]);
+
+    let mut child = Command::new("ffmpeg")
+        .args(&args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|e| {
+            tracing::error!(movie_id, "Failed to spawn ffmpeg for preview: {e}");
+            StatusCode::SERVICE_UNAVAILABLE
+        })?;
+
+    let _feeder = pipe::spawn_telegram_to_stdin(
+        &mut child,
+        client,
+        state.telegram.clone(),
+        state.db.clone(),
+        movie,
+        byte_offset,
+        state.config.stream_chunk_size,
+        permit,
+    );
+
+    let stdout = child.stdout.take().ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
+    let byte_stream = stream::unfold((child, stdout), |(mut child, mut stdout)| async move {
+        let mut buf = vec![0u8; 32 * 1024];
+        match stdout.read(&mut buf).await {
+            Ok(0) => {
+                let _ = child.wait().await;
+                None
+            }
+            Ok(n) => {
+                buf.truncate(n);
+                Some((Ok::<Bytes, std::io::Error>(Bytes::from(buf)), (child, stdout)))
+            }
+            Err(e) => Some((Err(e), (child, stdout))),
+        }
+    });
+
+    let mut res = Response::new(Body::from_stream(byte_stream));
+    *res.status_mut() = StatusCode::OK;
+    res.headers_mut()
+        .insert(header::CONTENT_TYPE, HeaderValue::from_static("video/mp4"));
+    res.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    Ok(res)
+}
 /// pipes Telegram data directly into ffmpeg stdin (pipe:0) — no self-HTTP call,
 /// no disk buffering, no polling delay.
 pub async fn stream_fast_mp4(

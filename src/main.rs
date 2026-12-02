@@ -123,6 +123,7 @@ async fn main() {
         .route("/api/admin/chat/clear", post(routes::admin::api_admin_clear_chat))
         // >2 GB HTTP Range Video Streaming + Mobile Compatibility Routes
         .route("/stream/:movieId", get(routes::streaming::stream_movie))
+        .route("/stream/:movieId/preview", get(routes::streaming::stream_preview))
         .route("/stream/:movieId/fast.mp4", get(routes::streaming::stream_fast_mp4))
         .route("/api/movies/:id/hls/start", post(routes::streaming::start_hls_compat))
         .route(

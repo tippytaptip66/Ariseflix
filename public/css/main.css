@@ -1895,3 +1895,85 @@ textarea:focus-visible {
     padding: 30px 20px;
   }
 }
+
+/* ── Hover Preview Popup ─────────────────────────────────────────────── */
+.preview-popup {
+  position: absolute;
+  width: 320px;
+  background: #14101f;
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.85), 0 0 24px rgba(139, 92, 246, 0.25);
+  z-index: 950;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.95);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  display: none;
+  cursor: pointer;
+}
+
+.preview-popup.visible {
+  display: block;
+  pointer-events: auto;
+}
+
+.preview-video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  display: block;
+  background: #090611;
+}
+
+.preview-info {
+  padding: 10px 44px 10px 12px;
+}
+
+.preview-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.preview-meta {
+  font-size: 11px;
+  color: #a1a1aa;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.preview-mute-btn {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 10, 26, 0.82);
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.preview-mute-btn:hover {
+  background: rgba(139, 92, 246, 0.45);
+  border-color: rgba(168, 85, 247, 0.75);
+}
+
+@media (hover: none) {
+  .preview-popup {
+    display: none !important;
+  }
+}
